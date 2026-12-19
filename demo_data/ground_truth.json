@@ -1,0 +1,388 @@
+{
+  "eval_reference_date": "2026-12-18",
+  "invoices": {
+    "01_einvoice_valid_qr.png": {
+      "expected_extracted_fields": {
+        "supplier_gstin": "29AAPFU0939F1ZR",
+        "supplier_gstin_raw": "29AAPFU0939F1ZR",
+        "supplier_name": "Vanguard Compute Systems Pvt Ltd",
+        "buyer_gstin": "27AAACC1206D1ZG",
+        "buyer_name": "Apex Precision Engineering Pvt Ltd",
+        "doc_type": "INV",
+        "invoice_no": "INV/26-27/101",
+        "invoice_date": "2026-11-12",
+        "hsn_code": "847130",
+        "taxable_value": 200000.0,
+        "gst_rate": 18.0,
+        "cgst": 0.0,
+        "sgst": 0.0,
+        "igst": 36000.0,
+        "total_value": 236000.0,
+        "rcm_applicable": false,
+        "has_qr": true,
+        "line_items": [
+          {
+            "sl": 1,
+            "description": "Precision Mobile Workstation 16\"",
+            "hsn_code": "847130",
+            "qty": 2,
+            "unit": "NOS",
+            "rate": 85000.0,
+            "taxable_value": 170000.0,
+            "gst_rate": 18.0,
+            "cgst": 0.0,
+            "sgst": 0.0,
+            "igst": 30600.0
+          },
+          {
+            "sl": 2,
+            "description": "Rugged CAD Field Tablet Pro",
+            "hsn_code": "847130",
+            "qty": 1,
+            "unit": "NOS",
+            "rate": 30000.0,
+            "taxable_value": 30000.0,
+            "gst_rate": 18.0,
+            "cgst": 0.0,
+            "sgst": 0.0,
+            "igst": 5400.0
+          }
+        ],
+        "irn": "84a815a7eb89a25d903fcd3002a74407230011f5fb580c65ce25ae231557d62f"
+      },
+      "expected_router_tier": "TIER_0_FAST_PATH",
+      "expected_decision": "PASS",
+      "expected_compliance_codes": []
+    },
+    "02_messy_scan_valid.png": {
+      "expected_extracted_fields": {
+        "supplier_gstin": "27AABCS1429B1ZU",
+        "supplier_gstin_raw": "27AABCS1429B1ZU",
+        "supplier_name": "MechTech Industrial Tooling Pvt Ltd",
+        "buyer_gstin": "27AAACC1206D1ZG",
+        "buyer_name": "Apex Precision Engineering Pvt Ltd",
+        "doc_type": "INV",
+        "invoice_no": "MT-2026-0204",
+        "invoice_date": "2026-11-18",
+        "hsn_code": "820750",
+        "taxable_value": 150000.0,
+        "gst_rate": 18.0,
+        "cgst": 13500.0,
+        "sgst": 13500.0,
+        "igst": 0.0,
+        "total_value": 177000.0,
+        "rcm_applicable": false,
+        "has_qr": false,
+        "line_items": [
+          {
+            "sl": 1,
+            "description": "Carbide Solid End Mills (12mm)",
+            "hsn_code": "820750",
+            "qty": 10,
+            "unit": "PCS",
+            "rate": 6500.0,
+            "taxable_value": 65000.0,
+            "gst_rate": 18.0,
+            "cgst": 5850.0,
+            "sgst": 5850.0,
+            "igst": 0.0
+          },
+          {
+            "sl": 2,
+            "description": "CNC Hydraulic Tool Holder BT40",
+            "hsn_code": "846693",
+            "qty": 4,
+            "unit": "PCS",
+            "rate": 15000.0,
+            "taxable_value": 60000.0,
+            "gst_rate": 18.0,
+            "cgst": 5400.0,
+            "sgst": 5400.0,
+            "igst": 0.0
+          },
+          {
+            "sl": 3,
+            "description": "Alloy Flange Bolt Kit Grade 12.9",
+            "hsn_code": "731815",
+            "qty": 50,
+            "unit": "BOX",
+            "rate": 500.0,
+            "taxable_value": 25000.0,
+            "gst_rate": 18.0,
+            "cgst": 2250.0,
+            "sgst": 2250.0,
+            "igst": 0.0
+          }
+        ]
+      },
+      "expected_router_tier": "TIER_2_MULTIMODAL",
+      "expected_decision": "PASS",
+      "expected_compliance_codes": [],
+      "requires_bounding_boxes": true
+    },
+    "03_gst2_legacy_12pct.png": {
+      "expected_extracted_fields": {
+        "supplier_gstin": "27AAACS8577K1ZP",
+        "supplier_gstin_raw": "27AAACS8577K1ZP",
+        "supplier_name": "PolyCraft Mouldings & Polymers Pvt Ltd",
+        "buyer_gstin": "27AAACC1206D1ZG",
+        "buyer_name": "Apex Precision Engineering Pvt Ltd",
+        "doc_type": "INV",
+        "invoice_no": "PC-26-0318",
+        "invoice_date": "2026-11-10",
+        "hsn_code": "392690",
+        "taxable_value": 100000.0,
+        "gst_rate": 12.0,
+        "cgst": 6000.0,
+        "sgst": 6000.0,
+        "igst": 0.0,
+        "total_value": 112000.0,
+        "rcm_applicable": false,
+        "has_qr": false,
+        "line_items": [
+          {
+            "sl": 1,
+            "description": "Precision Polymer Spacer Housings",
+            "hsn_code": "392690",
+            "qty": 500,
+            "unit": "NOS",
+            "rate": 160.0,
+            "taxable_value": 80000.0,
+            "gst_rate": 12.0,
+            "cgst": 4800.0,
+            "sgst": 4800.0,
+            "igst": 0.0
+          },
+          {
+            "sl": 2,
+            "description": "Moulded Cable Gland Enclosure Set",
+            "hsn_code": "392690",
+            "qty": 100,
+            "unit": "SET",
+            "rate": 200.0,
+            "taxable_value": 20000.0,
+            "gst_rate": 12.0,
+            "cgst": 1200.0,
+            "sgst": 1200.0,
+            "igst": 0.0
+          }
+        ]
+      },
+      "expected_router_tier": "TIER_2_MULTIMODAL",
+      "expected_decision": "BLOCK",
+      "expected_compliance_codes": [
+        "GST2_LEGACY_SLAB"
+      ],
+      "bitemporal_evaluations": {
+        "2026-11-10": {
+          "decision": "BLOCK",
+          "compliance_codes": [
+            "GST2_LEGACY_SLAB"
+          ]
+        },
+        "2025-09-15": {
+          "decision": "PASS",
+          "compliance_codes": []
+        }
+      }
+    },
+    "04_bad_gstin_and_math.png": {
+      "expected_extracted_fields": {
+        "supplier_gstin": "24AABCU9603R1ZY",
+        "supplier_gstin_raw": "24AABCU9603R1ZY",
+        "supplier_name": "Unitech Hydraulics & Valves Pvt Ltd",
+        "buyer_gstin": "27AAACC1206D1ZG",
+        "buyer_name": "Apex Precision Engineering Pvt Ltd",
+        "doc_type": "INV",
+        "invoice_no": "GJ-INV-2026-091",
+        "invoice_date": "2026-11-20",
+        "hsn_code": "848180",
+        "taxable_value": 70000.0,
+        "gst_rate": 18.0,
+        "cgst": 0.0,
+        "sgst": 0.0,
+        "igst": 12600.0,
+        "total_value": 82750.0,
+        "rcm_applicable": false,
+        "has_qr": false,
+        "line_items": [
+          {
+            "sl": 1,
+            "description": "Hydraulic Control Valve 400Bar",
+            "hsn_code": "848180",
+            "qty": 4,
+            "unit": "NOS",
+            "rate": 12500.0,
+            "taxable_value": 50000.0,
+            "gst_rate": 18.0,
+            "cgst": 0.0,
+            "sgst": 0.0,
+            "igst": 9000.0
+          },
+          {
+            "sl": 2,
+            "description": "Glycerin Pressure Gauge 400Bar",
+            "hsn_code": "902620",
+            "qty": 5,
+            "unit": "NOS",
+            "rate": 4000.0,
+            "taxable_value": 20000.0,
+            "gst_rate": 18.0,
+            "cgst": 0.0,
+            "sgst": 0.0,
+            "igst": 3600.0
+          }
+        ],
+        "true_total_value": 82600.0,
+        "arithmetic_discrepancy": 150.0,
+        "expected_valid_seller_gstin": "24AABCU9603R1ZT"
+      },
+      "expected_router_tier": "TIER_3_HUMAN_REVIEW",
+      "expected_decision": "BLOCK",
+      "expected_compliance_codes": [
+        "GSTIN_CHECKSUM_FAIL",
+        "ARITHMETIC_MISMATCH"
+      ],
+      "escalate_from_tier": "TIER_2_MULTIMODAL"
+    },
+    "05_rcm_domestic_gta.png": {
+      "expected_extracted_fields": {
+        "supplier_gstin": null,
+        "supplier_gstin_raw": "UNREGISTERED (No Supplier GSTIN)",
+        "supplier_name": "Shree Ganesh Roadways & Logistics",
+        "buyer_gstin": "27AAACC1206D1ZG",
+        "buyer_name": "Apex Precision Engineering Pvt Ltd",
+        "doc_type": "INV",
+        "invoice_no": "LR-2026-8841",
+        "invoice_date": "2026-12-05",
+        "hsn_code": "996511",
+        "taxable_value": 48000.0,
+        "gst_rate": 0.0,
+        "cgst": 0.0,
+        "sgst": 0.0,
+        "igst": 0.0,
+        "total_value": 48000.0,
+        "rcm_applicable": true,
+        "has_qr": false,
+        "line_items": [
+          {
+            "sl": 1,
+            "description": "FTL Goods Transport Pune to JNPT",
+            "hsn_code": "996511",
+            "qty": 1,
+            "unit": "TRIP",
+            "rate": 42000.0,
+            "taxable_value": 42000.0,
+            "gst_rate": 0.0,
+            "cgst": 0.0,
+            "sgst": 0.0,
+            "igst": 0.0
+          },
+          {
+            "sl": 2,
+            "description": "Origin Crane Loading & Securing",
+            "hsn_code": "996511",
+            "qty": 1,
+            "unit": "JOB",
+            "rate": 6000.0,
+            "taxable_value": 6000.0,
+            "gst_rate": 0.0,
+            "cgst": 0.0,
+            "sgst": 0.0,
+            "igst": 0.0
+          }
+        ]
+      },
+      "expected_router_tier": "TIER_2_MULTIMODAL",
+      "expected_decision": "WARN_BLOCK",
+      "expected_compliance_codes": [
+        "RCMDOM_30DAY_CLOCK",
+        "RULE_47A_SELF_INVOICE",
+        "GSTR3B_TABLE_3_1_D_CASH_LEDGER_ONLY"
+      ],
+      "rcm_self_invoice_deadline": "2027-01-04",
+      "rcm_tax_payable": 2400.0
+    },
+    "06_rcm_foreign_saas.png": {
+      "expected_extracted_fields": {
+        "supplier_gstin": null,
+        "supplier_gstin_raw": "N/A (Foreign Supplier - Import of Services)",
+        "supplier_name": "CloudVector Inc., Delaware, USA",
+        "buyer_gstin": "27AAACC1206D1ZG",
+        "buyer_name": "Apex Precision Engineering Pvt Ltd",
+        "doc_type": "INV",
+        "invoice_no": "CV-US-2026-1210",
+        "invoice_date": "2026-12-10",
+        "hsn_code": "998314",
+        "taxable_value": 86000.0,
+        "gst_rate": 0.0,
+        "cgst": 0.0,
+        "sgst": 0.0,
+        "igst": 0.0,
+        "total_value": 86000.0,
+        "rcm_applicable": true,
+        "has_qr": false,
+        "line_items": [
+          {
+            "sl": 1,
+            "description": "VectorDB Cloud SaaS Annual Seat Pack",
+            "hsn_code": "998314",
+            "qty": 1,
+            "unit": "ANN",
+            "rate": 72000.0,
+            "taxable_value": 72000.0,
+            "gst_rate": 0.0,
+            "cgst": 0.0,
+            "sgst": 0.0,
+            "igst": 0.0
+          },
+          {
+            "sl": 2,
+            "description": "Dedicated Telemetry Pipeline Add-On",
+            "hsn_code": "998314",
+            "qty": 1,
+            "unit": "ANN",
+            "rate": 14000.0,
+            "taxable_value": 14000.0,
+            "gst_rate": 0.0,
+            "cgst": 0.0,
+            "sgst": 0.0,
+            "igst": 0.0
+          }
+        ]
+      },
+      "expected_router_tier": "TIER_2_MULTIMODAL",
+      "expected_decision": "WARN_BLOCK",
+      "expected_compliance_codes": [
+        "RCMIMP_30DAY_CLOCK",
+        "RULE_47A_SELF_INVOICE",
+        "IMPORT_OF_SERVICES_IGST_CASH_LEDGER_ONLY"
+      ],
+      "rcm_self_invoice_deadline": "2027-01-09",
+      "rcm_igst_payable": 15480.0
+    }
+  },
+  "reconciliation_summary": {
+    "purchase_register_rows": 12,
+    "gstr2b_rows": 11,
+    "buckets": {
+      "bucket_1_exact_match": 4,
+      "bucket_2_normalized_match": 3,
+      "bucket_3_timing_mismatch_missing_in_2b": 3,
+      "bucket_4_excess_2b_or_head_or_compliance": 4,
+      "rcm_self_invoice_excluded": 1
+    },
+    "bucket_4_invoices": [
+      "CN/26/774",
+      "MVR/26/905",
+      "CAT/26/402",
+      "MED/26/819"
+    ],
+    "rcm_excluded_invoices": [
+      "LR-2026-8841"
+    ],
+    "rule_37_invoice": "OLD/26/0112",
+    "ims_pending_cn_invoice": "CN/26/774",
+    "sec_17_5_unbooked_invoice": "MVR/26/905"
+  }
+}

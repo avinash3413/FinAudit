@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinAudit — GST Workbench &amp; DRC-01C Defense</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="finaudit-shell min-h-screen">
+  <!-- Flat 52px Top Navigation Bar -->
+  <header class="stripe-header sticky top-0 z-30">
+    <div class="stripe-header-inner max-w-[1600px] mx-auto px-4 sm:px-6 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+      <!-- Left: Geometric Vector Brand Mark & Lockup -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" fill="none" class="shrink-0" aria-hidden="true">
+          <rect width="24" height="24" rx="5.5" fill="#0A2540"/>
+          <path d="M6.5 16.5V7.5C6.5 6.94772 6.94772 6.5 7.5 6.5H15.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M9.5 10.5H13.5" stroke="#A5B4FC" stroke-width="1.75" stroke-linecap="round"/>
+          <path d="M10 14.5L12.5 17L17.5 11.5" stroke="#00D4B6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="flex items-center gap-2 min-w-0">
+          <h1 class="text-[15px] font-semibold tracking-[-0.02em] text-[#0A2540] whitespace-nowrap">FinAudit</h1>
+          <span class="hidden xl:inline text-xs text-[#CBD5E1] select-none" aria-hidden="true">/</span>
+          <span class="hidden xl:inline text-xs font-medium text-[#697386] whitespace-nowrap">GST Workbench</span>
+        </div>
+      </div>
+
+      <!-- Center: 3 Underline Tabs -->
+      <nav class="stripe-topnav min-w-0" role="tablist" aria-label="Workspace sections">
+        <button id="tab-btn-audit" type="button" role="tab" aria-selected="true" aria-controls="tab-panel-audit" onclick="switchTab('audit')" class="tab-btn tab-active text-indigo-700">
+          Invoice Audit
+        </button>
+        <button id="tab-btn-recon" type="button" role="tab" aria-selected="false" aria-controls="tab-panel-recon" onclick="switchTab('recon')" class="tab-btn text-slate-600">
+          GSTR-2B Reconciliation
+        </button>
+        <button id="tab-btn-policy" type="button" role="tab" aria-selected="false" aria-controls="tab-panel-policy" onclick="switchTab('policy')" class="tab-btn text-slate-600 flex items-center gap-1.5">
+          <span>Policy Gate</span>
+          <span id="tab-policy-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-100 text-indigo-800">0</span>
+        </button>
+      </nav>
+
+      <!-- Right: DPDP Shield Toggle + Maker-Checker Persona + Policy Pill -->
+      <div class="flex items-center gap-2 justify-end shrink-0">
+        <button id="btn-dpdp-toggle" type="button" aria-pressed="true" onclick="toggleDpdpShield()" class="dpdp-pill dpdp-pill-on" title="Masks extracted PAN, sole-proprietor GSTIN, phone, email, UPI &amp; bank/IFSC fields in server memory before Gemini 4 Neon reasoning &amp; external search">
+          <span id="dpdp-toggle-dot" class="w-1.5 h-1.5 rounded-full bg-[#0E9F6E]"></span>
+          <span id="dpdp-toggle-label">DPDP Shield: ON</span>
+        </button>
+        <div id="role-switcher" class="role-switcher inline-flex" role="group" aria-label="Maker-Checker role switcher">
+          <button id="role-btn-junior" type="button" aria-pressed="false" onclick="setActorRole('junior_associate')" class="role-seg-btn">Junior Associate</button>
+          <button id="role-btn-partner" type="button" aria-pressed="true" onclick="setActorRole('partner_ca')" class="role-seg-btn role-active">Partner CA</button>
+        </div>
+        <button id="header-policy-pill" type="button" onclick="switchTab('policy')" class="px-2.5 py-1 text-[11px] font-mono font-medium whitespace-nowrap">
+          Policy v1.0
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 space-y-2.5">
+    <!-- Slim Horizontal Stripe Metric Ribbon (~56px) -->
+    <section class="fa-card overflow-hidden" aria-label="Key compliance metrics">
+      <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E3E8EE]">
+        <div class="py-2 px-4">
+          <div class="stripe-label">ITC Verified &amp; Protected</div>
+          <div class="mt-0.5 flex items-center justify-between gap-2">
+            <div id="kpi-protected" class="kpi-value text-[#0E9F6E]">₹0</div>
+            <span id="kpi-audited-count" class="kpi-sub-pill">0/6 audited</span>
+          </div>
+        </div>
+        <div class="py-2 px-4">
+          <div class="stripe-label">ITC Blocked / At Risk</div>
+          <div class="mt-0.5 flex items-center justify-between gap-2">
+            <div id="kpi-risk" class="kpi-value text-[#D92D20]">₹0</div>
+            <span id="kpi-drc-badge" class="kpi-sub-pill">Recon pending</span>
+          </div>
+        </div>
+        <div class="py-2 px-4">
+          <div class="stripe-label">RCM Cash Liability Due</div>
+          <div class="mt-0.5 flex items-center justify-between gap-2">
+            <div id="kpi-rcm" class="kpi-value text-[#B54708]">₹0</div>
+            <span class="kpi-sub-pill">Rule 47A · 30d</span>
+          </div>
+        </div>
+        <div class="py-2 px-4">
+          <div class="stripe-label">Tier 0 Crypto Fast-Path</div>
+          <div class="mt-0.5 flex items-center justify-between gap-2">
+            <div id="kpi-tier0" class="kpi-value text-[#0A2540]">0</div>
+            <span id="kpi-tokens" class="kpi-sub-pill">0 LLM tok</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating Transient Status Pill (zero layout shift) -->
+    <div id="global-status" role="status" aria-live="polite" class="truncate"></div>
+    <!-- Non-Blocking Dismissible Error / Warning Toast Stack -->
+    <div id="toast-stack" class="toast-stack" role="region" aria-label="Notifications" aria-live="assertive"></div>
+
+    <!-- TAB 1: Viewport-Fitted 3-Pane Invoice Audit Workbench -->
+    <section id="tab-panel-audit" class="space-y-2">
+      <div class="flex items-center justify-between gap-2 px-1 text-[11px] text-[#697386]">
+        <p class="truncate">
+          <span class="font-mono font-semibold text-[#0A2540]">1.</span> Select or upload an invoice
+          <span class="mx-1.5 text-[#CBD5E1]" aria-hidden="true">→</span>
+          <span class="font-mono font-semibold text-[#0A2540]">2.</span> Inspect deterministic GST &amp; QR proof
+          <span class="mx-1.5 text-[#CBD5E1]" aria-hidden="true">→</span>
+          <span class="font-mono font-semibold text-[#0A2540]">3.</span> Run DPDP-shielded Resolution Agent or export CA Audit Pack
+        </p>
+      </div>
+      <div class="workbench-split grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <!-- Left Pane: Flush Invoice Queue Ledger -->
+      <aside class="workbench-pane xl:col-span-3 xl:h-full xl:min-h-0">
+        <div class="fa-card xl:h-full flex flex-col overflow-hidden">
+          <!-- Sticky Queue Header -->
+          <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-3.5 py-2.5 space-y-2 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="stripe-label">Invoice Queue</h2>
+              <span id="queue-count-label" class="text-[10px] font-mono text-[#697386] tabular-nums">6 samples</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-audit-all" onclick="auditAllDemo()" class="btn-primary-ink flex-1 py-1.5 px-2.5 text-[11px] whitespace-nowrap">
+                Audit All 6 Invoices
+              </button>
+              <button type="button" onclick="document.getElementById('upload-input').click()" class="btn-secondary py-1.5 px-2.5 text-[11px] whitespace-nowrap">
+                + Upload
+              </button>
+            </div>
+          </div>
+
+          <!-- Scrollable Flush Queue Body -->
+          <div class="flex-1 min-h-0 overflow-y-auto">
+            <!-- Custom Uploaded Invoices Section -->
+            <div id="uploaded-invoices-card" class="hidden border-b border-[#E3E8EE]">
+              <div class="px-3.5 py-1.5 bg-[#F8FAFC] border-b border-[#E3E8EE] flex items-center justify-between gap-2">
+                <h3 class="stripe-label">Custom Uploads</h3>
+                <span id="uploaded-count" class="text-[10px] font-mono text-[#697386] tabular-nums">0</span>
+              </div>
+              <div id="uploaded-list" class="divide-y divide-[#E3E8EE]"></div>
+            </div>
+
+            <!-- Sample Invoices Ledger -->
+            <div id="demo-list" class="divide-y divide-[#E3E8EE]">
+              {% for item in catalog %}
+              <button data-filename="{{ item.filename }}" onclick="selectOrAuditDemo('{{ item.filename }}')" class="demo-card">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-xs font-semibold text-[#0A2540] leading-snug">{{ item.short_label }}</span>
+                  <span class="demo-badge text-[10px] font-mono font-medium px-1.5 py-0.5 bg-[#F1F5F9] text-[#3C4257] border border-[#E3E8EE] shrink-0">{{ item.tag }}</span>
+                </div>
+                <div class="text-[11px] font-mono text-[#697386] mt-0.5 truncate">{{ item.subtitle }}</div>
+                <div class="demo-meta text-[10px] font-mono text-[#8792A2] mt-1 flex items-center justify-between">
+                  <span>Click to audit</span>
+                  <span></span>
+                </div>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Compact Drag-and-Drop Footer Strip -->
+          <div id="upload-dropzone" class="px-3 py-2 text-center cursor-pointer shrink-0">
+            <input id="upload-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf" class="hidden" />
+            <div class="text-[10px] font-mono text-[#697386]">Drop PNG, JPG, WEBP, or PDF to audit</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Pane: Unified Document Stage -->
+      <div class="workbench-pane xl:col-span-5 xl:h-full xl:min-h-0">
+        <div class="fa-card xl:h-full flex flex-col overflow-hidden">
+          <!-- Architectural Empty State -->
+          <div id="inspector-empty" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+            <div class="w-11 h-11 rounded-[8px] border border-[#E3E8EE] bg-[#F8FAFC] flex items-center justify-center mb-3">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+                <path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5Z" stroke="#0A2540" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M14 3.5V7.5h4" stroke="#697386" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M9.5 12h5M9.5 15.5h3.5" stroke="#635BFF" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="text-sm font-semibold text-[#0A2540]">Document Inspection Stage</div>
+            <p class="text-xs text-[#697386] mt-1 max-w-sm leading-relaxed">
+              Choose an invoice from the queue or drop a PDF/image to inspect normalized bounding boxes and statutory verification checks side by side.
+            </p>
+            <div class="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" onclick="selectOrAuditDemo('01_einvoice_valid_qr.png')" class="btn-secondary px-3 py-1.5 text-[11px] font-mono">01 · Signed e-Invoice QR</button>
+              <button type="button" onclick="selectOrAuditDemo('04_bad_gstin_and_math.png')" class="btn-primary-indigo px-3 py-1.5 text-[11px] font-mono">04 · GSTIN + ₹150 Variance</button>
+            </div>
+          </div>
+
+          <!-- Active Unified Document Inspector -->
+          <div id="inspector-content" class="hidden flex-1 min-h-0 flex flex-col">
+            <!-- Merged Top Toolbar: Filename + Legend + Inline Bitemporal Audit Date -->
+            <div id="bitemporal-bar" class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="text-[11px] font-mono font-semibold text-[#0A2540] truncate" id="invoice-title">Invoice Preview</div>
+                <div class="hidden sm:flex items-center gap-2 text-[10px] font-mono text-[#697386] shrink-0">
+                  <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#0E9F6E]"></span>OK</span>
+                  <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#B54708]"></span>Warn</span>
+                  <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-[#D92D20]"></span>Trap</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0 flex-wrap">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-[#697386] mr-0.5">Date</span>
+                <button type="button" data-bt-date="2025-09-15" onclick="reEvaluateDate('2025-09-15')" class="bt-btn btn-secondary px-1.5 py-0.5 text-[10px] font-mono" title="Pre-GST 2.0 reform">2025-09-15</button>
+                <button type="button" data-bt-date="2026-11-10" onclick="reEvaluateDate('2026-11-10')" class="bt-btn btn-secondary px-1.5 py-0.5 text-[10px] font-mono" title="Post-GST 2.0 reform">2026-11-10</button>
+                <input id="custom-eval-date" type="date" aria-label="Custom evaluation date" class="fa-input text-[10px] px-1.5 py-0.5 font-mono" />
+                <button id="btn-apply-custom-date" type="button" onclick="reEvaluateCustomDate()" class="btn-primary-indigo px-2 py-0.5 text-[10px]">Apply</button>
+              </div>
+            </div>
+
+            <!-- Persistent What-If Preview Banner (shown only during non-persisted bitemporal previews) -->
+            <div id="whatif-preview-banner" class="hidden whatif-preview-banner shrink-0" role="status" aria-live="polite">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#B54708] shrink-0"></span>
+                <span id="whatif-preview-text" class="truncate">What-If Preview (Not Saved to DB) — CA Audit Pack &amp; Agent use saved record.</span>
+              </div>
+              <button id="btn-whatif-reset" type="button" onclick="resetWhatIfPreview()" class="text-[10px] font-mono font-semibold text-[#635BFF] hover:text-[#5249F5] underline shrink-0 whitespace-nowrap cursor-pointer">
+                Reset to Saved
+              </button>
+            </div>
+
+            <!-- Bounded Portrait-Friendly Document Viewport -->
+            <div class="doc-viewport flex-1 min-h-0 overflow-auto p-3 flex items-center justify-center">
+              <div id="doc-stage" class="doc-inspector-stage">
+                <img id="invoice-img" src="" alt="Invoice scan" class="select-none" />
+                <iframe id="invoice-pdf" src="" title="Invoice PDF preview" class="hidden bg-white"></iframe>
+                <svg id="bbox-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" class="absolute inset-0 w-full h-full"></svg>
+                <div id="doc-scanning-overlay" class="hidden doc-scan-overlay" aria-live="polite">
+                  <div class="doc-scan-line"></div>
+                  <div class="doc-scan-pill">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#635BFF] live-dot"></span>
+                    <span id="doc-scan-label">Extracting &amp; verifying…</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Docked Bottom Bar: Interactive BBox Legend Chips + Extraction Telemetry -->
+            <div class="border-t border-[#E3E8EE] bg-white px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+              <div id="bbox-legend" class="flex items-center gap-1 overflow-x-auto min-w-0 py-0.5"></div>
+              <div class="flex items-center gap-1.5 text-[10px] font-mono text-[#8792A2] shrink-0 whitespace-nowrap">
+                <span id="tel-model">{{ extraction_model }}</span>
+                <span class="text-[#CBD5E1]" aria-hidden="true">·</span>
+                <span id="tel-latency">— ms</span>
+                <span class="text-[#CBD5E1]" aria-hidden="true">·</span>
+                <span id="tel-tokens">— tok</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Pane: Unified Audit & Resolution Inspector (Never Blank) -->
+      <div class="workbench-pane xl:col-span-4 xl:h-full xl:min-h-0">
+        <div class="fa-card xl:h-full flex flex-col overflow-hidden">
+          <!-- Architectural Empty State at t=0 -->
+          <div id="right-inspector-empty" class="flex-1 min-h-0 flex flex-col justify-between overflow-y-auto">
+            <div>
+              <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2.5">
+                <h2 class="stripe-label">Deterministic Audit Pipeline</h2>
+              </div>
+              <div class="divide-y divide-[#E3E8EE]">
+                <div class="px-4 py-3 flex items-start gap-3">
+                  <span class="text-[10px] font-mono font-semibold text-[#635BFF] bg-[#635BFF]/[0.08] border border-[#635BFF]/20 rounded px-1.5 py-0.5 shrink-0">01</span>
+                  <div>
+                    <div class="text-xs font-semibold text-[#0A2540]">Tier 0 Cryptographic e-Invoice QR</div>
+                    <p class="text-[11px] text-[#697386] mt-0.5">OpenCV QR detection + RS256 IRP JWT signature verification in zero LLM tokens.</p>
+                  </div>
+                </div>
+                <div class="px-4 py-3 flex items-start gap-3">
+                  <span class="text-[10px] font-mono font-semibold text-[#635BFF] bg-[#635BFF]/[0.08] border border-[#635BFF]/20 rounded px-1.5 py-0.5 shrink-0">02</span>
+                  <div>
+                    <div class="text-xs font-semibold text-[#0A2540]">Mod-36 GSTIN Checksum</div>
+                    <p class="text-[11px] text-[#697386] mt-0.5">Detects corrupted supplier GSTIN check digits verbatim and computes the valid digit.</p>
+                  </div>
+                </div>
+                <div class="px-4 py-3 flex items-start gap-3">
+                  <span class="text-[10px] font-mono font-semibold text-[#635BFF] bg-[#635BFF]/[0.08] border border-[#635BFF]/20 rounded px-1.5 py-0.5 shrink-0">03</span>
+                  <div>
+                    <div class="text-xs font-semibold text-[#0A2540]">Exact Decimal Arithmetic</div>
+                    <p class="text-[11px] text-[#697386] mt-0.5">Zero-hallucination verification of taxable values, CGST/SGST/IGST splits, and invoice totals.</p>
+                  </div>
+                </div>
+                <div class="px-4 py-3 flex items-start gap-3">
+                  <span class="text-[10px] font-mono font-semibold text-[#635BFF] bg-[#635BFF]/[0.08] border border-[#635BFF]/20 rounded px-1.5 py-0.5 shrink-0">04</span>
+                  <div>
+                    <div class="text-xs font-semibold text-[#0A2540]">Bitemporal GST 2.0 &amp; RCM Rule 47A</div>
+                    <p class="text-[11px] text-[#697386] mt-0.5">Checks legacy 12% slab cutoff (2025-09-22), HSN overrides, and 30-day RCM self-invoice deadlines.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="px-4 py-3 bg-[#F8FAFC] border-t border-[#E3E8EE] text-[11px] font-mono text-[#697386] flex items-center justify-between gap-2">
+              <span>DPDP Shield · asia-south1</span>
+              <span>SHA-256 Tamper-Evident</span>
+            </div>
+          </div>
+
+          <!-- Active Unified Inspector -->
+          <div id="right-inspector-active" class="hidden flex-1 min-h-0 flex flex-col">
+            <!-- Compact Decision & Rupee Header -->
+            <div id="telemetry-bar" class="border-b border-[#E3E8EE] bg-white px-4 py-2.5 space-y-1.5 shrink-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span id="badge-decision" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold"></span>
+                <span id="badge-tier" class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F8FAFC] text-[#3C4257] border border-[#E3E8EE]"></span>
+                <span id="badge-policy-ver" class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F6F9FC] text-[#635BFF] border border-[#635BFF]/25">Policy v1.0</span>
+                <span id="badge-audit-hash" class="hash-pill hidden ml-auto" title="Tamper-evident SHA-256 record digest">SHA-256 · —</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span id="rupee-summary" class="text-xs font-mono font-semibold text-[#0A2540]"></span>
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-crosscheck-recon" type="button" onclick="crossCheckActiveInvoiceInRecon()" class="btn-secondary px-2 py-0.5 text-[10px] font-mono whitespace-nowrap hidden">Sync to 2B Recon ↗</button>
+                  <button id="btn-pack-invoice-top" onclick="downloadAuditPack('invoice')" class="btn-secondary px-2 py-0.5 text-[10px] whitespace-nowrap">CA Audit Pack</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Segmented Sub-Tabs -->
+            <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 flex items-center gap-5 shrink-0" role="tablist" aria-label="Inspector view">
+              <button id="subtab-btn-proof" type="button" role="tab" aria-selected="true" onclick="switchInspectorSubtab('proof')" class="subtab-btn subtab-active">
+                Verification &amp; Ledger
+              </button>
+              <button id="subtab-btn-agent" type="button" role="tab" aria-selected="false" onclick="switchInspectorSubtab('agent')" class="subtab-btn">
+                <span>Resolution Agent</span>
+                <span id="subtab-agent-dot" class="hidden w-1.5 h-1.5 rounded-full bg-[#0E9F6E]"></span>
+              </button>
+            </div>
+
+            <!-- Sub-Tab 1: Deterministic Verification Proof + Flush Key-Value Ledger -->
+            <div id="subtab-panel-proof" class="flex-1 min-h-0 overflow-y-auto divide-y divide-[#E3E8EE]">
+              <div class="p-3.5 space-y-2">
+                <h3 class="stripe-label">Deterministic Verification Proof</h3>
+                <div id="checks-list" class="space-y-1.5"></div>
+              </div>
+              <div class="p-3.5 space-y-2">
+                <h3 class="stripe-label">Extracted Invoice Ledger</h3>
+                <div id="fields-grid" class="kv-ledger"></div>
+              </div>
+            </div>
+
+            <!-- Sub-Tab 2: Resolution Agent (DPDP Proof + Live SSE Trace + Deliverable) -->
+            <div id="subtab-panel-agent" class="hidden flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+              <div id="agent-idle-empty" class="rounded-[6px] border border-[#E3E8EE] bg-[#F8FAFC] p-4 space-y-2">
+                <div class="text-xs font-semibold text-[#0A2540]">Autonomous Investigation Ready</div>
+                <p id="agent-idle-summary" class="text-[11px] text-[#697386] leading-relaxed">
+                  Select a work product below and click <span class="font-semibold text-[#0A2540]">Investigate &amp; Resolve</span> to run DPDP-shielded tool calls, live CBIC Search grounding, and draft a filing-ready deliverable.
+                </p>
+                <div class="pt-1 flex flex-wrap gap-1.5 text-[10px] font-mono text-[#697386]">
+                  <span class="px-1.5 py-0.5 rounded bg-white border border-[#E3E8EE]">DPDP Masked</span>
+                  <span class="px-1.5 py-0.5 rounded bg-white border border-[#E3E8EE]">CBIC Grounded</span>
+                  <span class="px-1.5 py-0.5 rounded bg-white border border-[#E3E8EE]">Locally Re-Hydrated</span>
+                </div>
+              </div>
+
+              <!-- Streaming Trace Timeline -->
+              <div id="agent-trace-container" class="hidden space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 stripe-label">
+                    <span id="agent-live-dot" class="w-1.5 h-1.5 rounded-full bg-indigo-500 live-dot"></span>
+                    <span>Reasoning &amp; Tool Trace</span>
+                  </div>
+                  <span id="agent-status-label" class="text-[11px] font-mono text-indigo-700 font-medium truncate max-w-[180px]"></span>
+                </div>
+                <div id="agent-dpdp-bar" class="dpdp-trace-bar hidden">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span id="agent-dpdp-pill" class="text-[10px] font-mono font-semibold text-[#0E9F6E]">DPDP Shield · 0 PII fields masked · asia-south1</span>
+                    <details id="agent-redacted-details" class="redacted-details w-full">
+                      <summary>Inspect Redacted Payload</summary>
+                      <pre id="agent-redacted-pre" class="redacted-pre"></pre>
+                    </details>
+                  </div>
+                </div>
+                <div id="agent-trace-steps" class="space-y-1.5 max-h-[240px] overflow-y-auto pr-1"></div>
+                <div id="agent-trace-footer" class="pt-2 border-t border-[#E3E8EE] flex items-center justify-between gap-2 text-[10px] font-mono text-[#8792A2]">
+                  <span id="agent-model-meta">{{ agent_model }}</span>
+                  <span id="agent-tokens-meta">Streaming</span>
+                </div>
+              </div>
+
+              <!-- Citations -->
+              <div id="agent-citations" class="hidden space-y-1.5">
+                <div class="stripe-label">Grounded CBIC / Web Citations</div>
+                <div id="agent-citations-list" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- Final Deliverable Output -->
+              <div id="agent-output-wrap" class="hidden space-y-2 border-t border-[#E3E8EE] pt-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="text-xs font-semibold text-[#0A2540]">Work Product Draft</span>
+                  <div class="flex gap-1.5 flex-wrap">
+                    <button onclick="copyWorkProduct('agent')" class="btn-secondary px-2 py-1 text-[10px]">Copy</button>
+                    <button onclick="downloadWorkProduct('agent', 'finaudit_resolution.md')" class="btn-secondary px-2 py-1 text-[10px]">Download .md</button>
+                    <button onclick="downloadAuditPack('invoice')" class="btn-primary-ink px-2 py-1 text-[10px] whitespace-nowrap">Download CA Audit Pack</button>
+                  </div>
+                </div>
+                <div id="agent-stale-banner" class="hidden rounded-[6px] border border-[#B54708]/25 bg-[#B54708]/[0.06] px-2.5 py-1.5 text-[11px] font-medium text-[#B54708]"></div>
+                <div id="agent-output-md" class="prose-finaudit bg-[#F8FAFC] border border-[#E3E8EE] rounded-[6px] p-3"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pinned Action Footer (Always Visible) -->
+          <div class="border-t border-[#E3E8EE] bg-[#F8FAFC] p-3 mt-auto shrink-0 flex gap-2">
+            <select id="artifact-type-select" class="fa-input flex-1 min-w-0 text-xs px-2.5 py-2">
+              <option value="auto">Auto-select Best Work Product</option>
+              <option value="vendor_email">Vendor Discrepancy Email</option>
+              <option value="rcm_checklist">RCM Rule 47A Compliance Pack</option>
+              <option value="drc01c_reply">DRC-01C Part B Legal Reply</option>
+            </select>
+            <button id="btn-investigate-invoice" onclick="investigateActiveInvoice()" disabled class="btn-primary-indigo px-3 py-2 text-xs whitespace-nowrap">
+              Investigate &amp; Resolve
+            </button>
+          </div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PR vs GSTR-2B Reconciliation & DRC-01C Defense -->
+    <section id="tab-panel-recon" class="hidden space-y-3">
+      <div class="fa-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-[#0A2540] flex items-center flex-wrap gap-2">
+              <span>Purchase Register vs GSTR-2B Reconciliation</span>
+              <span id="recon-policy-ver" class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F6F9FC] text-[#635BFF] border border-[#635BFF]/25">Policy v1.0</span>
+              <span id="recon-dataset-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F8FAFC] text-[#3C4257] border border-[#E3E8EE]">Sample Dataset</span>
+            </h2>
+            <p class="text-xs text-[#697386] mt-0.5">4-bucket deterministic matcher · RCM Table 4(A)(3) exclusion · Rule 88D / Form DRC-01C trigger</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-run-recon" onclick="runDemoReconciliation()" class="btn-primary-ink px-3.5 py-1.5 text-xs">
+              Run GSTR-2B Reconciliation
+            </button>
+            <button id="btn-sync-tab1-recon" type="button" onclick="syncAuditsToRecon()" class="btn-secondary px-3 py-1.5 text-xs whitespace-nowrap" title="Append valid audited invoices from Tab 1 into the active Purchase Register and re-reconcile">
+              Sync Tab 1 Audits
+            </button>
+            <button type="button" onclick="toggleReconUploadDrawer()" class="btn-secondary px-3 py-1.5 text-xs whitespace-nowrap">
+              Upload PR &amp; 2B
+            </button>
+            <button id="btn-reset-sample-recon" type="button" disabled onclick="resetToSampleDataset()" class="btn-secondary px-3 py-1.5 text-xs whitespace-nowrap" title="Already using the sample dataset">
+              Reset to Sample Dataset
+            </button>
+            <button id="btn-draft-drc01c" onclick="investigateReconciliation()" disabled class="btn-primary-indigo px-3.5 py-1.5 text-xs">
+              Draft DRC-01C Part B Reply
+            </button>
+            <button id="btn-pack-recon-top" onclick="downloadAuditPack('reconciliation')" disabled class="btn-secondary px-3 py-1.5 text-xs whitespace-nowrap">
+              Download CA Audit Pack
+            </button>
+          </div>
+        </div>
+        <div id="recon-upload-drawer" class="hidden pt-3 border-t border-[#E3E8EE] flex flex-wrap items-end gap-3">
+          <div class="flex-1 min-w-[180px]">
+            <label for="recon-pr-file" class="stripe-label block mb-1">Purchase Register (.csv)</label>
+            <input id="recon-pr-file" type="file" accept=".csv,text/csv" class="fa-input w-full text-xs px-2.5 py-1.5" />
+          </div>
+          <div class="flex-1 min-w-[180px]">
+            <label for="recon-2b-file" class="stripe-label block mb-1">GSTR-2B Statement (.json)</label>
+            <input id="recon-2b-file" type="file" accept=".json,application/json" class="fa-input w-full text-xs px-2.5 py-1.5" />
+          </div>
+          <button id="btn-submit-recon-upload" type="button" onclick="submitCustomReconUpload()" class="btn-primary-indigo px-3.5 py-2 text-xs whitespace-nowrap">
+            Reconcile Uploaded Files
+          </button>
+        </div>
+      </div>
+
+      <!-- Structured Pre-Reconciliation Empty State -->
+      <div id="recon-empty-state" class="fa-card p-6 sm:p-8 space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="max-w-xl">
+            <h3 class="text-sm font-semibold text-[#0A2540]">Ready to Reconcile Purchase Register vs GSTR-2B</h3>
+            <p class="text-xs text-[#697386] mt-1 leading-relaxed">
+              Run the deterministic 4-bucket matcher on the bundled 12-PR vs 11-2B dataset, or upload your own CSV and JSON statements to detect Rule 88D / Form DRC-01C variances.
+            </p>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button type="button" onclick="runDemoReconciliation()" class="btn-primary-ink px-4 py-2 text-xs">Run GSTR-2B Reconciliation</button>
+            <button type="button" onclick="toggleReconUploadDrawer()" class="btn-secondary px-3.5 py-2 text-xs">Upload PR &amp; 2B</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 border border-[#E3E8EE] rounded-[6px] divide-y sm:divide-y-0 sm:divide-x divide-[#E3E8EE] overflow-hidden bg-[#F8FAFC]">
+          <div class="p-3.5">
+            <div class="text-[10px] font-mono font-semibold text-[#0E9F6E]">BUCKET 1</div>
+            <div class="text-xs font-semibold text-[#0A2540] mt-1">Exact Match</div>
+            <p class="text-[11px] text-[#697386] mt-0.5">GSTIN, invoice no, and tax heads match within rounding tolerance.</p>
+          </div>
+          <div class="p-3.5">
+            <div class="text-[10px] font-mono font-semibold text-[#635BFF]">BUCKET 2</div>
+            <div class="text-xs font-semibold text-[#0A2540] mt-1">Normalized Match</div>
+            <p class="text-[11px] text-[#697386] mt-0.5">Reconciles prefixes, slashes, and leading zeros automatically.</p>
+          </div>
+          <div class="p-3.5">
+            <div class="text-[10px] font-mono font-semibold text-[#D92D20]">BUCKET 3</div>
+            <div class="text-xs font-semibold text-[#0A2540] mt-1">Missing in 2B</div>
+            <p class="text-[11px] text-[#697386] mt-0.5">Supplier non-filing risk triggering Sec 16(2)(aa) &amp; Rule 88D notices.</p>
+          </div>
+          <div class="p-3.5">
+            <div class="text-[10px] font-mono font-semibold text-[#B54708]">BUCKET 4</div>
+            <div class="text-xs font-semibold text-[#0A2540] mt-1">Compliance / 17(5)</div>
+            <p class="text-[11px] text-[#697386] mt-0.5">Flags blocked credits, tax-head splits, and pending IMS credit notes.</p>
+          </div>
+          <div class="p-3.5">
+            <div class="text-[10px] font-mono font-semibold text-[#3C4257]">EXCLUDED</div>
+            <div class="text-xs font-semibold text-[#0A2540] mt-1">RCM Table 4(A)(3)</div>
+            <p class="text-[11px] text-[#697386] mt-0.5">Self-invoice RCM lines separated from supplier mismatch counts.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- DRC-01C Alert Banner -->
+      <div id="drc01c-banner" class="hidden border p-4 flex flex-wrap md:flex-nowrap items-center justify-between gap-4">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-mono font-semibold uppercase tracking-wider">DRC-01C Triggered</span>
+            <span class="text-sm font-semibold text-[#0A2540]" id="drc01c-headline"></span>
+          </div>
+          <p class="text-xs font-mono text-[#912018] mt-1" id="drc01c-sub"></p>
+        </div>
+        <div class="text-right font-mono shrink-0">
+          <div class="stripe-label text-[#D92D20]">Statutory Reply Window</div>
+          <div class="text-xl font-bold text-[#D92D20] tabular-nums mt-0.5">7 Days</div>
+        </div>
+      </div>
+
+      <!-- Bucket Summary Filter Pills -->
+      <div id="recon-buckets" class="hidden flex flex-wrap gap-1.5"></div>
+
+      <!-- Reconciliation Table + Live DRC-01C Agent Drawer -->
+      <div id="recon-workspace" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        <div class="xl:col-span-8 fa-card overflow-hidden">
+          <div class="recon-table-wrap" tabindex="0" role="region" aria-label="Purchase Register vs GSTR-2B reconciliation table">
+            <table class="w-full text-xs">
+              <thead class="bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                <tr>
+                  <th class="px-3.5 py-2.5 text-left stripe-label">Bucket</th>
+                  <th class="px-3.5 py-2.5 text-left stripe-label">Supplier / Invoice</th>
+                  <th class="px-3.5 py-2.5 text-right stripe-label">PR Tax (₹)</th>
+                  <th class="px-3.5 py-2.5 text-right stripe-label">2B Tax (₹)</th>
+                  <th class="px-3.5 py-2.5 text-right stripe-label">Variance (₹)</th>
+                  <th class="px-3.5 py-2.5 text-left stripe-label">Flags</th>
+                </tr>
+              </thead>
+              <tbody id="recon-tbody" class="divide-y divide-[#E3E8EE]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- DRC-01C Defense Drawer (Never Empty Stub) -->
+        <div class="xl:col-span-4 fa-card overflow-hidden xl:sticky xl:top-[68px] xl:max-h-[calc(100vh-84px)] xl:overflow-y-auto">
+          <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2.5">
+            <h3 class="text-xs font-semibold text-[#0A2540]">DRC-01C Defense Agent</h3>
+            <p class="text-[11px] text-[#697386]">Statutory variance analysis &amp; CBIC circular grounding</p>
+          </div>
+          <div class="p-3.5 space-y-3">
+            <!-- Idle Statutory Exposure Summary -->
+            <div id="recon-agent-idle" class="space-y-3">
+              <div class="stripe-label">Statutory Exposure Summary</div>
+              <div id="recon-exposure-ledger" class="kv-ledger"></div>
+              <button id="btn-draft-drc01c-drawer" type="button" onclick="investigateReconciliation()" class="btn-primary-indigo w-full py-2 px-3 text-xs">
+                Draft DRC-01C Part B Reply
+              </button>
+            </div>
+
+            <div id="recon-trace-container" class="hidden space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 stripe-label">
+                  <span id="recon-live-dot" class="w-1.5 h-1.5 rounded-full bg-rose-500 live-dot"></span>
+                  <span>Investigation Trace</span>
+                </div>
+                <span id="recon-status-label" class="text-[11px] font-mono text-rose-700 font-medium truncate max-w-[180px]"></span>
+              </div>
+              <div id="recon-dpdp-bar" class="dpdp-trace-bar hidden">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span id="recon-dpdp-pill" class="text-[10px] font-mono font-semibold text-[#0E9F6E]">DPDP Shield · 0 PII fields masked · asia-south1</span>
+                  <details id="recon-redacted-details" class="redacted-details w-full">
+                    <summary>Inspect Redacted Payload</summary>
+                    <pre id="recon-redacted-pre" class="redacted-pre"></pre>
+                  </details>
+                </div>
+              </div>
+              <div id="recon-trace-steps" class="space-y-1.5 max-h-[240px] overflow-y-auto pr-1"></div>
+              <div id="recon-trace-footer" class="pt-2 border-t border-[#E3E8EE] flex items-center justify-between gap-2 text-[10px] font-mono text-[#8792A2]">
+                <span id="recon-model-meta">{{ agent_model }}</span>
+                <span id="recon-tokens-meta">Streaming</span>
+              </div>
+            </div>
+
+            <div id="recon-citations" class="hidden space-y-1.5">
+              <div class="stripe-label">Grounded CBIC / Legal Sources</div>
+              <div id="recon-citations-list" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div id="recon-output-wrap" class="hidden space-y-2 border-t border-[#E3E8EE] pt-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-xs font-semibold text-[#0A2540]">Form GST DRC-01C Part B Draft</span>
+                <div class="flex gap-1.5 flex-wrap">
+                  <button onclick="copyWorkProduct('recon')" class="btn-secondary px-2 py-1 text-[10px]">Copy</button>
+                  <button onclick="downloadWorkProduct('recon', 'drc01c_part_b_reply.md')" class="btn-secondary px-2 py-1 text-[10px]">Download .md</button>
+                  <button onclick="downloadAuditPack('reconciliation')" class="btn-primary-ink px-2 py-1 text-[10px] whitespace-nowrap">Download CA Audit Pack</button>
+                </div>
+              </div>
+              <div id="recon-stale-banner" class="hidden rounded-[6px] border border-[#B54708]/25 bg-[#B54708]/[0.06] px-2.5 py-1.5 text-[11px] font-medium text-[#B54708]"></div>
+              <div id="recon-output-md" class="prose-finaudit bg-[#F8FAFC] border border-[#E3E8EE] rounded-[6px] p-3 max-h-[400px] overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Regulatory Policy Gate (HITL) — Balanced 3-Column Layout -->
+    <section id="tab-panel-policy" class="hidden grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <!-- Col 1: Ingestion Triggers + Staged Queue -->
+      <aside class="xl:col-span-4 space-y-3">
+        <div class="fa-card overflow-hidden">
+          <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2.5">
+            <h2 class="text-xs font-semibold text-[#0A2540]">1. Ingest CBIC Circular / Notification</h2>
+            <p class="text-[11px] text-[#697386]">Stage updates without altering live audits</p>
+          </div>
+          <div class="p-3.5 space-y-3">
+            <!-- Curated CBIC Circulars -->
+            <div class="space-y-1.5">
+              <div class="stripe-label">CBIC Circulars</div>
+              {% for fx in policy_fixtures %}
+              <button type="button" data-fixture-id="{{ fx.fixture_id }}" onclick="ingestPolicyFixture('{{ fx.fixture_id }}')" class="policy-fixture-btn w-full text-left p-2.5 rounded-[6px] border border-[#E3E8EE] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC] transition flex items-start justify-between gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-[#0A2540] leading-snug">{{ fx.label }}</div>
+                  <div class="text-[10px] font-mono text-[#697386] mt-0.5 truncate">{{ fx.source_label }}</div>
+                </div>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold shrink-0 {% if fx.tone == 'emerald' %}bg-emerald-100 text-emerald-800{% elif fx.tone == 'rose' %}bg-rose-100 text-rose-800{% else %}bg-amber-100 text-amber-900{% endif %}">{{ fx.badge }}</span>
+              </button>
+              {% endfor %}
+            </div>
+
+            <!-- Live CBIC Google Search -->
+            <div class="border-t border-[#E3E8EE] pt-3 space-y-1.5">
+              <div class="stripe-label">Live CBIC Web Discovery</div>
+              <div class="flex gap-1.5">
+                <input id="policy-live-query" type="text" value="CBIC Central Tax Rate Notification Rule 88D Rule 47A" class="fa-input flex-1 text-xs px-2.5 py-1.5" />
+                <button id="btn-scan-cbic" onclick="scanLiveCBIC()" class="btn-secondary px-2.5 py-1.5 text-xs whitespace-nowrap">Scan Live</button>
+              </div>
+            </div>
+
+            <!-- Raw Manual Paste -->
+            <div class="border-t border-[#E3E8EE] pt-3 space-y-1.5">
+              <div class="stripe-label">Paste Custom Notification Text</div>
+              <input id="policy-manual-label" type="text" placeholder="Ref label (e.g. Notification No. 18/2026-CT)" class="fa-input w-full text-xs font-mono px-2.5 py-1.5" />
+              <textarea id="policy-manual-text" rows="2" placeholder="Paste CBIC circular text with HSN codes, rates, and effective date..." class="fa-input w-full text-xs px-2.5 py-1.5"></textarea>
+              <button id="btn-stage-manual" onclick="ingestManualPolicy()" class="btn-primary-ink w-full py-1.5 px-3 text-xs">Stage Custom Notification</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Staged Proposal Queue -->
+        <div class="fa-card overflow-hidden">
+          <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2 flex items-center justify-between gap-2">
+            <h3 class="stripe-label">Staged Proposal Queue</h3>
+            <span id="policy-queue-count" class="text-[10px] font-mono text-[#697386]">0 staged</span>
+          </div>
+          <div id="policy-proposals-list" class="p-3 space-y-1.5 max-h-[240px] overflow-y-auto">
+            <div class="text-xs text-[#697386] py-1">No proposals staged yet. Select a CBIC circular above or paste custom text.</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Col 2: Calibrated Decision Gate & Editable Staging Form -->
+      <div class="xl:col-span-4">
+        <div id="policy-center-empty" class="fa-card overflow-hidden">
+          <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2.5">
+            <h3 class="text-xs font-semibold text-[#0A2540]">2. Safety Gate &amp; Policy Diff</h3>
+            <p class="text-[11px] text-[#697386]">Calibrated guardrails before human activation</p>
+          </div>
+          <div class="p-6 text-center space-y-2">
+            <div class="text-xs font-semibold text-[#0A2540]">Select or stage a regulatory update</div>
+            <p class="text-[11px] text-[#697386] leading-relaxed">
+              Every circular passes statutory safety gating, structured parameter diff extraction, and blast-radius simulation before Partner CA sign-off.
+            </p>
+          </div>
+        </div>
+
+        <div id="policy-center-content" class="hidden space-y-3">
+          <!-- Calibrated Safety Gate Card -->
+          <div class="fa-card overflow-hidden">
+            <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2.5 flex items-center justify-between gap-2">
+              <h3 class="text-xs font-semibold text-[#0A2540]">2. Calibrated Safety Gate</h3>
+              <span id="gate-verdict-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold"></span>
+            </div>
+            <div class="p-3.5 space-y-2.5">
+              <div id="gate-meters" class="space-y-2"></div>
+              <div id="gate-block-reasons" class="hidden rounded-[6px] border p-2.5 text-[11px] space-y-1"></div>
+              <div id="policy-citations" class="hidden flex flex-wrap gap-1.5 pt-0.5"></div>
+              <div id="gate-telemetry-footer" class="pt-2 border-t border-[#E3E8EE] flex items-center justify-between gap-2 text-[10px] font-mono text-[#8792A2]">
+                <span id="gate-models-meta">{{ decision_model }} · {{ agent_model }}</span>
+                <span id="gate-tokens-meta">0 tok</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Editable Staging Diff Form -->
+          <div class="fa-card overflow-hidden">
+            <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2 flex items-center justify-between gap-2">
+              <h3 class="stripe-label">Editable Staged Policy Diff</h3>
+              <span id="prop-class-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-medium"></span>
+            </div>
+            <div class="p-3.5 space-y-2.5">
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="col-span-2">
+                  <label class="stripe-label">Title</label>
+                  <input id="edit-prop-title" type="text" class="fa-input w-full mt-0.5 px-2.5 py-1.5 text-xs" />
+                </div>
+                <div class="col-span-2">
+                  <label class="stripe-label">Notification Reference</label>
+                  <input id="edit-prop-ref" type="text" class="fa-input w-full mt-0.5 px-2.5 py-1.5 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="stripe-label">Effective From</label>
+                  <input id="edit-prop-from" type="date" class="fa-input w-full mt-0.5 px-2 py-1 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="stripe-label">Effective To</label>
+                  <input id="edit-prop-to" type="date" class="fa-input w-full mt-0.5 px-2 py-1 text-xs font-mono" />
+                </div>
+              </div>
+
+              <!-- HSN Overrides Editor -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="stripe-label">HSN / SAC Rate Overrides</label>
+                  <button onclick="addOverrideEditorRow()" class="text-[11px] font-medium text-[#635BFF] hover:text-[#5249F5]">+ Add HSN Row</button>
+                </div>
+                <div id="edit-hsn-rows" class="space-y-1.5"></div>
+              </div>
+
+              <!-- Scalar Thresholds -->
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div>
+                  <label class="stripe-label">Rule 37 (d)</label>
+                  <input id="edit-rule37-days" type="number" placeholder="180" class="fa-input w-full mt-0.5 px-2 py-1 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="stripe-label">RCM Window (d)</label>
+                  <input id="edit-rcm-days" type="number" placeholder="30" class="fa-input w-full mt-0.5 px-2 py-1 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="stripe-label">DRC-01C (%)</label>
+                  <input id="edit-drc-pct" type="number" step="0.5" placeholder="20" class="fa-input w-full mt-0.5 px-2 py-1 text-xs font-mono" />
+                </div>
+              </div>
+
+              <button id="btn-recalc-dryrun" onclick="saveProposalEdits()" class="btn-secondary w-full py-1.5 px-3 text-xs">
+                Recalculate Blast-Radius Dry Run
+              </button>
+
+              <!-- Human Sign-Off -->
+              <div class="border-t border-[#E3E8EE] pt-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="stripe-label">CA Human Sign-Off</div>
+                  <span id="maker-checker-role-tag" class="text-[10px] font-mono font-semibold text-[#0E9F6E]">Partner CA</span>
+                </div>
+                <div id="maker-checker-banner" class="rounded-[6px] px-2.5 py-1.5 text-[11px] font-medium maker-checker-active">
+                  Partner CA Approver active — authorized to commit &amp; roll back policy versions.
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="signoff-name" type="text" value="CA R. Sharma" placeholder="Reviewer Name" class="fa-input px-2.5 py-1.5 text-xs" />
+                  <input id="signoff-note" type="text" placeholder="Approval note..." class="fa-input px-2.5 py-1.5 text-xs" />
+                </div>
+                <label class="flex items-center gap-2 text-[11px] text-[#3C4257] cursor-pointer">
+                  <input id="signoff-reeval" type="checkbox" checked class="rounded border-[#CBD5E1] text-[#635BFF] focus:ring-[#635BFF]" />
+                  <span>Re-evaluate open audits &amp; refresh KPIs (0 LLM tokens)</span>
+                </label>
+                <div class="flex gap-2">
+                  <button id="btn-approve-policy" onclick="approveActiveProposal()" class="btn-primary-indigo flex-1 py-1.5 px-3 text-xs">
+                    Approve &amp; Activate
+                  </button>
+                  <button id="btn-reject-policy" onclick="rejectActiveProposal()" class="btn-secondary py-1.5 px-3 text-xs">
+                    Reject
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Col 3: Blast-Radius Preview + Immutable Version Ledger -->
+      <div class="xl:col-span-4 space-y-3">
+        <!-- Blast Radius Card -->
+        <div class="fa-card overflow-hidden">
+          <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2.5 flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-semibold text-[#0A2540]">3. Pre-Approval Blast Radius</h3>
+              <p class="text-[11px] text-[#697386]">Portfolio impact simulation before commit</p>
+            </div>
+            <span id="blast-base-ver" class="text-[10px] font-mono text-[#697386]">vs active</span>
+          </div>
+          <div class="p-3.5 space-y-2.5">
+            <div id="blast-empty" class="text-xs text-[#697386] py-2">Stage a notification to preview exact ₹ ITC flips before approving.</div>
+            <div id="blast-content" class="hidden space-y-2.5">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="p-2.5 rounded-[6px] bg-[#F8FAFC] border border-[#E3E8EE]">
+                  <div class="stripe-label">Invoices Flipped</div>
+                  <div id="blast-flipped" class="text-lg font-bold text-[#0A2540] tabular-nums mt-0.5">0</div>
+                </div>
+                <div class="p-2.5 rounded-[6px] bg-[#F8FAFC] border border-[#E3E8EE]">
+                  <div class="stripe-label">Net Eligible ITC Δ</div>
+                  <div id="blast-itc-delta" class="text-lg font-bold tabular-nums mt-0.5">₹0</div>
+                </div>
+              </div>
+              <div id="blast-recon-note" class="text-[11px] font-mono rounded-[6px] border border-[#E3E8EE] bg-[#F8FAFC] p-2 space-y-0.5 text-[#3C4257]"></div>
+              <div id="blast-diff-list" class="space-y-1.5 max-h-[260px] overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Version Ledger & 1-Click Rollback -->
+        <div class="fa-card overflow-hidden">
+          <div class="border-b border-[#E3E8EE] bg-[#F8FAFC] px-4 py-2.5 flex items-center justify-between gap-2">
+            <div>
+              <h3 class="stripe-label">Immutable Policy Ledger</h3>
+              <p class="text-[10px] text-[#697386]">SHA-256 chained · 1-click rollback</p>
+            </div>
+            <button id="btn-reset-v1" onclick="rollbackPolicyVersion('v1.0')" class="btn-secondary px-2.5 py-1 text-[10px] whitespace-nowrap">Reset to v1.0</button>
+          </div>
+          <div id="policy-versions-list" class="p-3 space-y-2 max-h-[260px] overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.__INITIAL_STATE__ = {
+      audits: {{ audits_json | safe }},
+      auditByFile: {{ audit_by_file_json | safe }},
+      recon: {{ recon_json | safe }},
+      kpis: {{ kpis_json | safe }},
+      policyState: {{ policy_state_json | safe }},
+      savedResolutions: {{ saved_resolutions_json | safe }},
+      extractionModel: "{{ extraction_model }}",
+      agentModel: "{{ agent_model }}",
+      decisionModel: "{{ decision_model }}"
+    };
+  </script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

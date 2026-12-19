@@ -1,0 +1,26 @@
+# Secrets & private keys
+demo_data/keys/irp_private_key.pem
+.env
+.env.*
+!.env.example
+
+# Python / virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Local SQLite databases & uploads
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+uploads/
+
+# OS / editor / local agent artifacts
+.DS_Store
+.vscode/
+.idea/
+.agents/

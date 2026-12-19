@@ -1,0 +1,13 @@
+supplier_gstin,supplier_name,doc_type,invoice_no,invoice_date,taxable_value,cgst,sgst,igst,total_value,hsn_code,category,days_unpaid,rcm_applicable
+29AAPFU0939F1ZR,Vanguard Compute Systems Pvt Ltd,INV,INV/26-27/101,2026-11-12,200000.0,0.0,0.0,36000.0,236000.0,847130,it_hardware,36,N
+27AABCS1429B1ZU,MechTech Industrial Tooling Pvt Ltd,INV,MT-2026-0204,2026-11-18,150000.0,13500.0,13500.0,0.0,177000.0,820750,industrial_tooling,30,N
+27AAACS8577K1ZP,PolyCraft Mouldings & Polymers Pvt Ltd,INV,PC-26-0318,2026-11-10,100000.0,6000.0,6000.0,0.0,112000.0,392690,polymer_components,38,N
+07AAACT4028R1ZY,NorthStar Semiconductors Ltd,INV,TECH/26/0409,2026-11-15,80000.0,0.0,0.0,14400.0,94400.0,854231,electronics,33,N
+29AAACB5343E1ZX,Bharat Precision Castings Ltd,INV,INV/26/411,2026-11-16,250000.0,0.0,0.0,45000.0,295000.0,732599,raw_materials,32,N
+27AAECM2914N1Z8,MetroFasteners & Alloys LLP,INV,0089,2026-11-19,120000.0,10800.0,10800.0,0.0,141600.0,731816,fasteners,29,N
+33AAACP7182M1Z4,Southern Automation Controls Pvt Ltd,INV,FY26-27/104,2026-11-21,180000.0,0.0,0.0,32400.0,212400.0,853710,industrial_automation,27,N
+24AABCK9041L1ZF,Kinetix CNC Machinery India Pvt Ltd,INV,CAPEX/26/9901,2026-11-25,800000.0,0.0,0.0,144000.0,944000.0,845710,capital_goods,23,N
+27AAACL6120Q1Z9,Deccan Industrial Alloys Pvt Ltd,INV,OLD/26/0112,2026-06-06,200000.0,18000.0,18000.0,0.0,236000.0,720851,raw_materials,195,N
+07AAACF8231P1ZB,Apex SheetMetal Fabricators Pvt Ltd,INV,FAB/26/1108,2026-11-28,150000.0,0.0,0.0,27000.0,177000.0,730890,fabrication,20,N
+27AAACS3910H1ZL,Sahyadri Industrial Polymers Pvt Ltd,CN,CN/26/774,2026-10-14,100000.0,0.0,0.0,18000.0,118000.0,392099,credit_note_adjustment,65,N
+UNREGISTERED,Shree Ganesh Roadways & Logistics,INV,LR-2026-8841,2026-12-05,48000.0,1200.0,1200.0,0.0,48000.0,996511,gta_rcm,13,Y

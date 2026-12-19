@@ -1,0 +1,25 @@
+# Secrets & private keys (never include in Docker build context)
+demo_data/keys/irp_private_key.pem
+.env
+.env.*
+!.env.example
+
+# Python / local caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.git/
+.gitignore
+.gcloudignore
+
+# Local databases, uploads & dev/test artifacts
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+uploads/
+tests/
+docs/
+.DS_Store
+.agents/

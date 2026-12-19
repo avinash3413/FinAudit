@@ -1,0 +1,67 @@
+{
+  "Version": "1.1",
+  "Irn": "84a815a7eb89a25d903fcd3002a74407230011f5fb580c65ce25ae231557d62f",
+  "AckNo": 112620491827364,
+  "AckDt": "2026-11-12 10:15:00",
+  "TranDtls": {
+    "TaxSch": "GST",
+    "SupTyp": "B2B",
+    "RegRev": "N"
+  },
+  "DocDtls": {
+    "Typ": "INV",
+    "No": "INV/26-27/101",
+    "Dt": "12/11/2026"
+  },
+  "SellerDtls": {
+    "Gstin": "29AAPFU0939F1ZR",
+    "LglNm": "Vanguard Compute Systems Pvt Ltd",
+    "Addr1": "Tower B, Outer Ring Road, Bellandur, Bengaluru - 560103",
+    "Stcd": "29"
+  },
+  "BuyerDtls": {
+    "Gstin": "27AAACC1206D1ZG",
+    "LglNm": "Apex Precision Engineering Pvt Ltd",
+    "Addr1": "Plot C-42, MIDC Chakan, Pune, Maharashtra - 410501",
+    "Pos": "27",
+    "Stcd": "27"
+  },
+  "ItemList": [
+    {
+      "SlNo": "1",
+      "PrdDesc": "Precision Mobile Workstation 16\"",
+      "HsnCd": "847130",
+      "Qty": 2,
+      "Unit": "NOS",
+      "UnitPrice": 85000.0,
+      "AssAmt": 170000.0,
+      "GstRt": 18.0,
+      "IgstAmt": 30600.0,
+      "CgstAmt": 0.0,
+      "SgstAmt": 0.0,
+      "TotItemVal": 200600.0
+    },
+    {
+      "SlNo": "2",
+      "PrdDesc": "Rugged CAD Field Tablet Pro",
+      "HsnCd": "847130",
+      "Qty": 1,
+      "Unit": "NOS",
+      "UnitPrice": 30000.0,
+      "AssAmt": 30000.0,
+      "GstRt": 18.0,
+      "IgstAmt": 5400.0,
+      "CgstAmt": 0.0,
+      "SgstAmt": 0.0,
+      "TotItemVal": 35400.0
+    }
+  ],
+  "ValDtls": {
+    "AssVal": 200000.0,
+    "CgstVal": 0.0,
+    "SgstVal": 0.0,
+    "IgstVal": 36000.0,
+    "TotInvVal": 236000.0
+  },
+  "SignedQRCode": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJOSUMtSVJQLURFTU8iLCJpYXQiOjE3OTQ0Nzg1MDAsIlNlbGxlckdzdGluIjoiMjlBQVBGVTA5MzlGMVpSIiwiQnV5ZXJHc3RpbiI6IjI3QUFBQ0MxMjA2RDFaRyIsIkRvY05vIjoiSU5WLzI2LTI3LzEwMSIsIkRvY0R0IjoiMTIvMTEvMjAyNiIsIlRvdEludlZhbCI6MjM2MDAwLjAsIkl0ZW1DbnQiOjIsIk1haW5Ic25Db2RlIjoiODQ3MTMwIiwiSXJuIjoiODRhODE1YTdlYjg5YTI1ZDkwM2ZjZDMwMDJhNzQ0MDcyMzAwMTFmNWZiNTgwYzY1Y2UyNWFlMjMxNTU3ZDYyZiJ9.QVPUeYGxd67OjCQdQB9zjvZaoe6qr4P93XXvEM-t9mBnFS3rNDIj15ov94xyRCZA0mGb5aGCYB1oIjk7dOqyXMHjhQ5KNkPR8EDiB8z6g-D3FGuzyFeplFxCW2dcnDx3NJSKdSYhkUY3bcXZsvBStuZp69UC23FdygjhUHFKYAR1sBq9WvNPxX4tFULtd8pDX4chC1B8vllwvwxobEWj-r5onWXhESLPeKbWE0p7O_mUF1uLR-9feU1_15zq11eeJtDWQP2-4QjoxBZ6LQByJW66skEA54o8yKhavcxKsI8pNjD-nzpZA5QJq0QPNvzMVCLUSaR8CDPfFdyATtBPfw"
+}

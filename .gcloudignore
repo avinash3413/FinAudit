@@ -1,0 +1,24 @@
+# Secrets & private keys (never deploy to Cloud Run)
+demo_data/keys/irp_private_key.pem
+.env
+.env.*
+!.env.example
+
+# Python / local caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.git/
+.gitignore
+
+# Local databases & temp files
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+uploads/
+tests/
+docs/
+.DS_Store
+.agents/
