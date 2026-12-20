@@ -74,6 +74,8 @@ Start locally:
 | `GEMINI_DECISION_MODEL` | `gemini-decision-2` | Tab 3 policy gatekeeper model (`v1beta` Decisions API) |
 | `FINAUDIT_DB_PATH` | `./finaudit.db` (`/app/data/finaudit.db` in Docker) | SQLite database path |
 | `FINAUDIT_EVAL_DATE` | `2026-12-18` | Default statutory reference date |
+| `FINAUDIT_SESSION_ISOLATION` | `0` (off) | Set to `1` to isolate each browser session in its own SQLite DB (`data/sessions/<sid>.db`) via `HttpOnly` `finaudit_sid` cookie (with 6h stale DB cleanup) |
+| `FINAUDIT_DEMO_MODE` | `0` (off) | Set to `1` to enable `POST /api/demo/reset` and the header `Reset demo` button (resets only the current session to baseline `v1.0`) |
 
 ## Verification & Testing
 
@@ -122,14 +124,14 @@ gcloud run deploy finaudit \
   --region asia-south1 \
   --max-instances 1 \
   --allow-unauthenticated \
-  --update-env-vars GEMINI_EXTRACTION_MODEL=gemini-helium,GEMINI_AGENT_MODEL=gemini-4-neon,GEMINI_DECISION_MODEL=gemini-decision-2 \
+  --update-env-vars GEMINI_EXTRACTION_MODEL=gemini-helium,GEMINI_AGENT_MODEL=gemini-4-neon,GEMINI_DECISION_MODEL=gemini-decision-2,FINAUDIT_SESSION_ISOLATION=1,FINAUDIT_DEMO_MODE=1 \
   --update-secrets GEMINI_API_KEY=GEMINI_API_KEY:latest
 ```
 
-Subsequent clean redeploys (preserves existing service env vars and secrets):
+Subsequent clean redeploys (preserving `GEMINI_API_KEY` secret binding):
 
 ```bash
-gcloud run deploy finaudit --source . --region asia-south1 --max-instances 1 --allow-unauthenticated --quiet
+gcloud run deploy finaudit --source . --region asia-south1 --max-instances 1 --allow-unauthenticated --set-env-vars FINAUDIT_SESSION_ISOLATION=1,FINAUDIT_DEMO_MODE=1 --quiet
 ```
 
 Smoke check:

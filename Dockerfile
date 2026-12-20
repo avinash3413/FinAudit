@@ -24,7 +24,7 @@ COPY demo_data ./demo_data
 
 # Defense-in-depth: never bake private key into container image & run as non-root
 RUN rm -f /app/demo_data/keys/irp_private_key.pem \
-    && mkdir -p /app/data/uploads \
+    && mkdir -p /app/data/uploads /app/data/sessions \
     && addgroup --system appuser \
     && adduser --system --ingroup appuser --no-create-home appuser \
     && chown -R appuser:appuser /app/data

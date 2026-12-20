@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 import csv
+from http.cookies import SimpleCookie
 import io
 import json
 import logging
 import re
+import secrets
 import time
 import uuid
 from datetime import date, datetime, timezone
@@ -24,6 +26,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from starlette.requests import Request
 
+from app import config as cfg
 from app import db
 from app.config import (
     DEMO_INVOICE_CATALOG,
@@ -35,6 +38,8 @@ from app.config import (
     POLICY_FIXTURES,
     ROOT_DIR,
     UPLOAD_DIR,
+    is_demo_mode_enabled,
+    is_session_isolation_enabled,
 )
 from app.gemini_agent import run_investigation, stream_investigation
 from app.gemini_extractor import extract_invoice_with_gemini
@@ -49,14 +54,110 @@ from app.reconciler import (
 )
 from app.verifier import try_tier0_qr_verification, verify_invoice
 
+SESSION_COOKIE_NAME = "finaudit_sid"
+SESSION_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+_STATIC_PREFIXES = ("/static/", "/demo-images/", "/uploads/")
+_CLEANUP_INTERVAL_SECONDS = 1800
+_last_session_cleanup_mono = 0.0
+
+
+class SessionIsolationMiddleware:
+    """Pure ASGI middleware providing per-browser SQLite isolation via ContextVar."""
+
+    def __init__(self, asgi_app: Any) -> None:
+        self.app = asgi_app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        global _last_session_cleanup_mono
+        if scope.get("type") != "http" or not is_session_isolation_enabled():
+            await self.app(scope, receive, send)
+            return
+
+        path = str(scope.get("path") or "")
+        if path.startswith(_STATIC_PREFIXES):
+            await self.app(scope, receive, send)
+            return
+
+        headers = scope.get("headers") or []
+        raw_cookie = ""
+        forwarded_proto = ""
+        for k, v in headers:
+            kl = k.lower()
+            if kl == b"cookie":
+                raw_cookie = v.decode("latin-1")
+            elif kl == b"x-forwarded-proto":
+                forwarded_proto = v.decode("latin-1").strip().lower()
+
+        sid: Optional[str] = None
+        if raw_cookie:
+            jar = SimpleCookie()
+            try:
+                jar.load(raw_cookie)
+                morsel = jar.get(SESSION_COOKIE_NAME)
+                if morsel and SESSION_ID_RE.fullmatch(morsel.value):
+                    sid = morsel.value
+            except Exception:
+                sid = None
+
+        minted = False
+        if not sid:
+            sid = secrets.token_hex(16)
+            minted = True
+
+        session_dir = cfg.SESSION_DB_DIR.resolve()
+        db_path = (session_dir / f"{sid}.db").resolve()
+        if not db_path.is_relative_to(session_dir):
+            sid = secrets.token_hex(16)
+            minted = True
+            db_path = (session_dir / f"{sid}.db").resolve()
+
+        now_mono = time.monotonic()
+        if (now_mono - _last_session_cleanup_mono) >= _CLEANUP_INTERVAL_SECONDS:
+            _last_session_cleanup_mono = now_mono
+            try:
+                db.cleanup_stale_session_dbs(session_dir, cfg.SESSION_TTL_SECONDS)
+            except Exception:
+                logger.warning("Periodic session DB cleanup failed", exc_info=True)
+
+        is_https = scope.get("scheme") == "https" or forwarded_proto == "https"
+        cookie_parts = [
+            f"{SESSION_COOKIE_NAME}={sid}",
+            "Path=/",
+            "HttpOnly",
+            "SameSite=Lax",
+        ]
+        if is_https:
+            cookie_parts.append("Secure")
+        cookie_header_val = "; ".join(cookie_parts).encode("latin-1")
+
+        async def _send_wrapper(message: dict[str, Any]) -> None:
+            if minted and message.get("type") == "http.response.start":
+                resp_headers = list(message.get("headers") or [])
+                resp_headers.append((b"set-cookie", cookie_header_val))
+                message = {**message, "headers": resp_headers}
+            await send(message)
+
+        token = db.set_session_db_path(str(db_path))
+        try:
+            await self.app(scope, receive, _send_wrapper)
+        finally:
+            db.reset_session_db_path(token)
+
+
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
     db.init_db()
+    if is_session_isolation_enabled():
+        try:
+            db.cleanup_stale_session_dbs(cfg.SESSION_DB_DIR, cfg.SESSION_TTL_SECONDS)
+        except Exception:
+            logger.warning("Startup session DB cleanup failed", exc_info=True)
     yield
 
 
 app = FastAPI(title="FinAudit — Gemini 4 GST Audit & Defense Workbench", lifespan=_lifespan)
 logger = logging.getLogger(__name__)
+app.add_middleware(SessionIsolationMiddleware)
 
 
 @app.middleware("http")
@@ -370,6 +471,7 @@ def index(request: Request) -> HTMLResponse:
             "agent_model": GEMINI_AGENT_MODEL,
             "decision_model": GEMINI_DECISION_MODEL,
             "has_api_key": bool(GEMINI_API_KEY),
+            "demo_mode": is_demo_mode_enabled(),
             "catalog": DEMO_INVOICE_CATALOG,
             "policy_fixtures": POLICY_FIXTURES,
             "audits_json": _safe_json_for_script(json.dumps([a.model_dump() for a in audits])),
@@ -406,6 +508,20 @@ def health() -> dict[str, Any]:
 @app.get("/api/kpis")
 def api_kpis() -> dict[str, Any]:
     return db.get_dashboard_kpis()
+
+
+@app.post("/api/demo/reset")
+def api_demo_reset() -> dict[str, Any]:
+    if not is_demo_mode_enabled():
+        raise HTTPException(status_code=404, detail="Demo reset is disabled.")
+    db.reset_current_db()
+    return {
+        "status": "reset",
+        **_build_policy_state(),
+        "kpis": db.get_dashboard_kpis(),
+        "audits": [],
+        "recon": None,
+    }
 
 
 @app.get("/api/demo/catalog")
@@ -775,12 +891,17 @@ async def api_agent_investigate_stream(
     dpdp_shield: bool = Query(True),
 ) -> StreamingResponse:
     _validate_agent_target_exists(target_type, target_id)
+    session_db = db.get_session_db_path()
 
     async def event_gen():
-        async for ev in stream_investigation(target_type, target_id, artifact_type, dpdp_shield=dpdp_shield):
-            event_name = ev["event"]
-            payload = json.dumps(ev["data"])
-            yield f"event: {event_name}\ndata: {payload}\n\n"
+        tok = db.set_session_db_path(session_db)
+        try:
+            async for ev in stream_investigation(target_type, target_id, artifact_type, dpdp_shield=dpdp_shield):
+                event_name = ev["event"]
+                payload = json.dumps(ev["data"])
+                yield f"event: {event_name}\ndata: {payload}\n\n"
+        finally:
+            db.reset_session_db_path(tok)
 
     return StreamingResponse(
         event_gen(),

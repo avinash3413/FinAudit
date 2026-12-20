@@ -26,6 +26,27 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = os.getenv("FINAUDIT_DB_PATH", str(ROOT_DIR / "finaudit.db"))
 
+
+def _parse_bool_env(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+SESSION_ISOLATION_ENABLED = _parse_bool_env("FINAUDIT_SESSION_ISOLATION", False)
+DEMO_MODE_ENABLED = _parse_bool_env("FINAUDIT_DEMO_MODE", False)
+SESSION_DB_DIR = Path(os.getenv("FINAUDIT_SESSION_DIR", str(ROOT_DIR / "data" / "sessions")))
+SESSION_TTL_SECONDS = int(os.getenv("FINAUDIT_SESSION_TTL_SECONDS", str(6 * 3600)))
+
+
+def is_session_isolation_enabled() -> bool:
+    return _parse_bool_env("FINAUDIT_SESSION_ISOLATION", SESSION_ISOLATION_ENABLED)
+
+
+def is_demo_mode_enabled() -> bool:
+    return _parse_bool_env("FINAUDIT_DEMO_MODE", DEMO_MODE_ENABLED)
+
 # Gemini 4 model configuration (override via env vars without code changes)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_EXTRACTION_MODEL = os.getenv("GEMINI_EXTRACTION_MODEL", "gemini-helium").strip()

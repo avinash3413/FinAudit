@@ -112,6 +112,32 @@ function syncTrustControls() {
   }
 }
 
+async function resetDemoSession() {
+  const btn = document.getElementById('btn-demo-reset');
+  const orig = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Resetting…';
+  }
+  closeAgentStream('agent', { silent: true });
+  closeAgentStream('recon', { silent: true });
+  setStatus('Resetting demo session to baseline v1.0…', 0);
+  try {
+    const res = await apiFetch('/api/demo/reset', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    setStatus('Demo session reset to baseline v1.0.');
+    window.location.reload();
+  } catch (err) {
+    setStatus(`Reset failed: ${err.message}`);
+    showToast(err.message, 'error', 'Demo reset failed');
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = orig || 'Reset demo';
+    }
+  }
+}
+
 function downloadAuditPack(kind) {
   if (kind === 'invoice') {
     if (!state.activeAudit) return;

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from contextvars import ContextVar, Token
 import hashlib
 import json
+import re
 import sqlite3
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Optional
@@ -24,6 +27,24 @@ from app.models import (
 GENESIS_HASH = "0" * 64
 _INIT_LOCK = threading.Lock()
 _INITIALIZED_DB_PATHS: set[str] = set()
+_SESSION_DB_PATH: ContextVar[Optional[str]] = ContextVar("finaudit_session_db_path", default=None)
+_SESSION_DB_STEM_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def get_session_db_path() -> Optional[str]:
+    return _SESSION_DB_PATH.get()
+
+
+def set_session_db_path(path: Optional[str]) -> Token[Optional[str]]:
+    return _SESSION_DB_PATH.set(path)
+
+
+def reset_session_db_path(token: Token[Optional[str]]) -> None:
+    _SESSION_DB_PATH.reset(token)
+
+
+def get_active_db_path() -> str:
+    return _SESSION_DB_PATH.get() or DB_PATH
 
 
 def _canonical_sha256(payload: dict[str, Any]) -> str:
@@ -133,7 +154,7 @@ def compute_reconciliation_sha256(rep: ReconciliationReport) -> str:
 
 @contextmanager
 def _connect(*, immediate: bool = False) -> Iterator[sqlite3.Connection]:
-    db_file = Path(DB_PATH)
+    db_file = Path(get_active_db_path())
     db_file.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(
         str(db_file),
@@ -163,7 +184,7 @@ def _connect(*, immediate: bool = False) -> Iterator[sqlite3.Connection]:
 
 
 def _ensure_db_initialized() -> None:
-    resolved = str(Path(DB_PATH).resolve())
+    resolved = str(Path(get_active_db_path()).resolve())
     if resolved in _INITIALIZED_DB_PATHS and Path(resolved).exists():
         return
     with _INIT_LOCK:
@@ -186,8 +207,36 @@ def _get_policy_hash_conn(conn: sqlite3.Connection, version_id: str) -> str:
     return pv.record_sha256 or compute_policy_version_sha256(pv)
 
 
+def _seed_baseline_policy(conn: sqlite3.Connection) -> None:
+    baseline = PolicyVersion(
+        version_id="v1.0",
+        seq=1,
+        parent_version_id=None,
+        title="GST 2.0 Statutory Baseline",
+        notification_ref="56th GST Council / 22-Sep-2025",
+        summary="Valid slabs 0/5/18/40% from 2025-09-22 (pre-reform 0/5/12/18/28%). RCM 5% GTA / 18% Import (30d), Rule 37 180d, Rule 88D DRC-01C >20% or >₹25L (₹1.00 rounding).",
+        approved_by="Statutory Seed",
+        approver_name="Statutory Seed",
+        actor_role="partner_ca",
+        approval_note="Immutable baseline policy ledger snapshot.",
+        source_proposal_id=None,
+        is_active=True,
+        prev_policy_sha256=GENESIS_HASH,
+        parameters=PolicyParameters(),
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    baseline.record_sha256 = compute_policy_version_sha256(baseline)
+    conn.execute(
+        """
+        INSERT INTO policy_versions (version_id, seq, is_active, payload_json, created_at)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (baseline.version_id, baseline.seq, 1, baseline.model_dump_json(), baseline.created_at),
+    )
+
+
 def init_db() -> None:
-    resolved = str(Path(DB_PATH).resolve())
+    resolved = str(Path(get_active_db_path()).resolve())
     with _connect() as conn:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.executescript(
@@ -250,32 +299,55 @@ def init_db() -> None:
         # Seed immutable baseline v1.0 if empty
         row = conn.execute("SELECT COUNT(*) AS cnt FROM policy_versions").fetchone()
         if not row or int(row["cnt"]) == 0:
-            baseline = PolicyVersion(
-                version_id="v1.0",
-                seq=1,
-                parent_version_id=None,
-                title="GST 2.0 Statutory Baseline",
-                notification_ref="56th GST Council / 22-Sep-2025",
-                summary="Valid slabs 0/5/18/40% from 2025-09-22 (pre-reform 0/5/12/18/28%). RCM 5% GTA / 18% Import (30d), Rule 37 180d, Rule 88D DRC-01C >20% or >₹25L (₹1.00 rounding).",
-                approved_by="Statutory Seed",
-                approver_name="Statutory Seed",
-                actor_role="partner_ca",
-                approval_note="Immutable baseline policy ledger snapshot.",
-                source_proposal_id=None,
-                is_active=True,
-                prev_policy_sha256=GENESIS_HASH,
-                parameters=PolicyParameters(),
-                created_at=datetime.now(timezone.utc).isoformat(),
-            )
-            baseline.record_sha256 = compute_policy_version_sha256(baseline)
-            conn.execute(
-                """
-                INSERT INTO policy_versions (version_id, seq, is_active, payload_json, created_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (baseline.version_id, baseline.seq, 1, baseline.model_dump_json(), baseline.created_at),
-            )
+            _seed_baseline_policy(conn)
     _INITIALIZED_DB_PATHS.add(resolved)
+
+
+def reset_current_db() -> None:
+    """Reset the active DB cleanly to baseline v1.0 with no audits, proposals, or custom recon data."""
+    _ensure_db_initialized()
+    with _connect(immediate=True) as conn:
+        conn.execute("DELETE FROM invoice_audits")
+        conn.execute("DELETE FROM reconciliation_runs")
+        conn.execute("DELETE FROM agent_resolutions")
+        conn.execute("DELETE FROM policy_proposals")
+        conn.execute("DELETE FROM reconciliation_datasets")
+        conn.execute("DELETE FROM policy_versions")
+        _seed_baseline_policy(conn)
+
+
+def cleanup_stale_session_dbs(session_dir: Path, max_age_seconds: int = 6 * 3600) -> int:
+    """Best-effort removal of session SQLite DBs older than max_age_seconds. Never raises."""
+    removed = 0
+    try:
+        root = Path(session_dir)
+        if not root.exists() or not root.is_dir():
+            return 0
+        now = time.time()
+        for entry in root.iterdir():
+            try:
+                if not entry.is_file() or entry.suffix != ".db":
+                    continue
+                if not _SESSION_DB_STEM_RE.fullmatch(entry.stem):
+                    continue
+                wal_path = entry.with_name(entry.name + "-wal")
+                shm_path = entry.with_name(entry.name + "-shm")
+                latest_mtime = entry.stat().st_mtime
+                for side in (wal_path, shm_path):
+                    if side.exists():
+                        latest_mtime = max(latest_mtime, side.stat().st_mtime)
+                if (now - latest_mtime) > max_age_seconds:
+                    resolved = str(entry.resolve())
+                    for target in (entry, wal_path, shm_path):
+                        target.unlink(missing_ok=True)
+                    with _INIT_LOCK:
+                        _INITIALIZED_DB_PATHS.discard(resolved)
+                    removed += 1
+            except Exception:
+                continue
+    except Exception:
+        return removed
+    return removed
 
 
 def _hydrate_audit_hashes(conn: sqlite3.Connection, rec: InvoiceAuditRecord) -> InvoiceAuditRecord:

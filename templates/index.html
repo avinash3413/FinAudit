@@ -71,6 +71,11 @@
         <button id="header-policy-pill" type="button" onclick="switchTab('policy')" class="px-2.5 py-1 text-[11px] font-mono font-medium whitespace-nowrap">
           Policy v1.0
         </button>
+        {% if demo_mode %}
+        <button id="btn-demo-reset" type="button" onclick="resetDemoSession()" class="btn-secondary px-2 py-1 text-[11px] whitespace-nowrap" title="Reset your current demo session to baseline v1.0">
+          Reset demo
+        </button>
+        {% endif %}
       </div>
     </div>
   </header>
@@ -861,7 +866,8 @@
       savedResolutions: {{ saved_resolutions_json | safe }},
       extractionModel: "{{ extraction_model }}",
       agentModel: "{{ agent_model }}",
-      decisionModel: "{{ decision_model }}"
+      decisionModel: "{{ decision_model }}",
+      demoMode: {{ 'true' if demo_mode else 'false' }}
     };
   </script>
   <script src="/static/app.js"></script>

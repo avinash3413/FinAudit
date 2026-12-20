@@ -18,6 +18,7 @@ __pycache__/
 *.db-shm
 *.sqlite*
 uploads/
+data/sessions/
 
 # OS / editor / local agent artifacts
 .DS_Store

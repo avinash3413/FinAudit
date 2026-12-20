@@ -19,6 +19,7 @@ __pycache__/
 *.db-shm
 *.sqlite*
 uploads/
+data/sessions/
 tests/
 docs/
 .DS_Store

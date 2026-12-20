@@ -10,6 +10,7 @@ Uses `google-genai` Interactions API with:
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import csv
 import io
 import json
@@ -826,7 +827,8 @@ async def stream_investigation(
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, None)
 
-    threading.Thread(target=_worker, daemon=True).start()
+    ctx = contextvars.copy_context()
+    threading.Thread(target=ctx.run, args=(_worker,), daemon=True).start()
 
     while True:
         item = await queue.get()
