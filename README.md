@@ -1,7 +1,7 @@
 # FinAudit — Neuro-Symbolic GST Audit & DRC-01C Defense Workbench
 
-**Live Deployment (Cloud Run, `asia-south1`):** [https://finaudit-75993324243.asia-south1.run.app](https://finaudit-75993324243.asia-south1.run.app) *(session-isolated public URL: audit `03 · Legacy 12% GST Slab` in Tab 1 first if you want to watch the top header KPI strip jump `+₹12,000` when approving `Policy v1.1` in Tab 3)*  
-**Live Demo Walkthrough:** [HACKATHON_DEMO_SCRIPT.md](HACKATHON_DEMO_SCRIPT.md) (3-minute click-by-click run-of-show & judge Q&A)
+- **Live Deployment (Cloud Run, `asia-south1`):** [https://finaudit-75993324243.asia-south1.run.app](https://finaudit-75993324243.asia-south1.run.app)
+- **Live Demo Walkthrough:** [HACKATHON_DEMO_SCRIPT.md](HACKATHON_DEMO_SCRIPT.md) (3-minute click-by-click run-of-show & judge Q&A)
 
 FinAudit combines **Gemini 4 multimodal perception, calibrated policy gating, and grounded legal reasoning** with **zero-hallucination deterministic Python verification** for Indian GST compliance and Form GST DRC-01C defense.
 
