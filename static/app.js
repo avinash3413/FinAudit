@@ -2424,6 +2424,46 @@ function renderPolicyState() {
       brEl.classList.add('hidden');
     }
 
+    const provEl = document.getElementById('policy-source-provenance');
+    if (provEl) {
+      const showProv =
+        activeProp.source_type === 'live_search' ||
+        activeProp.source_type === 'manual_paste' ||
+        Boolean(activeProp.source_url) ||
+        Boolean(activeProp.fetched_at);
+      if (showProv) {
+        const verified = Boolean(activeProp.source_verified);
+        const badgeCls = verified
+          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+          : 'bg-amber-100 text-amber-900 border-amber-200';
+        const badgeLabel = verified ? 'CBIC-domain source' : 'Unverified source';
+        const parts = [
+          `<div class="flex items-center justify-between gap-2 flex-wrap">`,
+          `<span class="px-1.5 py-0.5 rounded border text-[9px] font-mono font-semibold ${badgeCls}">${escapeHtml(badgeLabel)}</span>`,
+          activeProp.fetched_at
+            ? `<span class="text-[10px] font-mono text-[#697386]">Fetched: ${escapeHtml(activeProp.fetched_at)}</span>`
+            : '',
+          `</div>`,
+        ];
+        if (activeProp.source_url && isSafeHttpUrl(activeProp.source_url)) {
+          const safeSrcUrl = activeProp.source_url.trim();
+          parts.push(
+            `<div class="truncate"><a href="${escapeHtml(safeSrcUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono text-sky-800 hover:underline">${escapeHtml(safeSrcUrl)}</a></div>`
+          );
+        }
+        if (activeProp.source_type === 'live_search') {
+          parts.push(
+            `<div class="text-[10px] font-medium text-[#B54708]">AI-summarised web content — verify against the source link before approving.</div>`
+          );
+        }
+        provEl.innerHTML = parts.join('');
+        provEl.classList.remove('hidden');
+      } else {
+        provEl.classList.add('hidden');
+        provEl.innerHTML = '';
+      }
+    }
+
     const citEl = document.getElementById('policy-citations');
     const validPolicyCits = Array.isArray(activeProp.search_citations)
       ? activeProp.search_citations.filter((c) => c && isSafeHttpUrl(c.url))

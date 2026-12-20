@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from datetime import date
 from pathlib import Path
+from typing import Optional
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -42,6 +44,37 @@ try:
     DEFAULT_EVAL_DATE = date.fromisoformat(_eval_date_raw)
 except ValueError:
     DEFAULT_EVAL_DATE = date(2026, 12, 18)
+
+_cbic_domains_raw = os.getenv("FINAUDIT_CBIC_ALLOWED_DOMAINS", "").strip()
+if _cbic_domains_raw:
+    CBIC_ALLOWED_DOMAINS: tuple[str, ...] = tuple(
+        d.strip().lower().lstrip(".").rstrip(".")
+        for d in _cbic_domains_raw.split(",")
+        if d.strip().lstrip(".").rstrip(".")
+    )
+else:
+    CBIC_ALLOWED_DOMAINS = ("cbic.gov.in", "cbic-gst.gov.in")
+
+
+def is_allowed_source(url: str, allowed_domains: Optional[tuple[str, ...]] = None) -> bool:
+    """Return True only when url is http(s) and hostname matches or is a strict subdomain of an allowed domain."""
+    raw = (url or "").strip()
+    if not raw:
+        return False
+    parsed = urlparse(raw)
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        return False
+    domains = allowed_domains if allowed_domains is not None else CBIC_ALLOWED_DOMAINS
+    for d in domains:
+        norm = (d or "").strip().lower().lstrip(".").rstrip(".")
+        if not norm:
+            continue
+        if host == norm or host.endswith("." + norm):
+            return True
+    return False
 
 # Curated catalog metadata for the 6 demo invoices
 DEMO_INVOICE_CATALOG = [

@@ -331,6 +331,9 @@ class PolicyProposal(BaseModel):
     source_type: Literal["fixture", "manual_paste", "live_search"]
     source_label: str = ""
     source_text: str
+    source_url: Optional[str] = None
+    source_verified: bool = False
+    fetched_at: Optional[str] = None
     search_citations: list[dict[str, str]] = Field(default_factory=list)
     decision_gate: DecisionGateScore
     patch: PolicyPatch
