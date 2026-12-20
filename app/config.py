@@ -97,6 +97,29 @@ def is_allowed_source(url: str, allowed_domains: Optional[tuple[str, ...]] = Non
             return True
     return False
 
+
+GOOGLE_GROUNDING_REDIRECT_HOSTS: tuple[str, ...] = ("vertexaisearch.cloud.google.com",)
+
+
+def is_google_grounding_redirect(url: str) -> bool:
+    """Return True only for HTTPS Google grounding redirect URLs with no userinfo and default port."""
+    raw = (url or "").strip()
+    if not raw:
+        return False
+    try:
+        parsed = urlparse(raw)
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme.lower() != "https":
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    if port not in (None, 443):
+        return False
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    return host in GOOGLE_GROUNDING_REDIRECT_HOSTS
+
 # Curated catalog metadata for the 6 demo invoices
 DEMO_INVOICE_CATALOG = [
     {

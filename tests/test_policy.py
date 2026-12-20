@@ -896,3 +896,142 @@ def test_live_scan_allowlisted_citation_proceeds_and_wraps_untrusted_delimiters(
     assert "ignore previous instructions" in captured_parse_calls[0]["system"].lower()
     assert policy_engine.UNTRUSTED_TEXT_START in captured_parse_calls[0]["input"]
     assert policy_engine.UNTRUSTED_TEXT_END in captured_parse_calls[0]["input"]
+
+
+def test_grounding_redirect_resolver_allowlist_evil_nongoogle_and_timeout(monkeypatch):
+    from contextlib import contextmanager
+    import httpx
+    from types import SimpleNamespace
+
+    # 1. Google redirect -> allowlisted CBIC host is kept and returns resolved URL
+    # Also verifies HEAD 405 falls back cleanly to GET (headers only)
+    calls: list[tuple[str, str]] = []
+
+    class FakeResp:
+        def __init__(self, status_code: int, location: str = ""):
+            self.status_code = status_code
+            self.headers = {"location": location} if location else {}
+
+    class FakeStreamClient:
+        def __init__(self, handler):
+            self._handler = handler
+
+        @contextmanager
+        def stream(self, method: str, url: str, timeout=None, follow_redirects=False, headers=None):
+            assert follow_redirects is False
+            calls.append((method, url))
+            yield self._handler(method, url)
+
+        def close(self):
+            pass
+
+    good_redirect = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQ_good"
+    hop2_redirect = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQ_hop2"
+    final_cbic = "https://taxinformation.cbic.gov.in/view-pdf/1001"
+
+    def _good_handler(method: str, url: str):
+        if url == good_redirect:
+            return FakeResp(405) if method == "HEAD" else FakeResp(302, hop2_redirect)
+        if url == hop2_redirect:
+            return FakeResp(301, final_cbic)
+        raise AssertionError(f"Must never fetch non-Google URL: {url}")
+
+    resolved = policy_engine.resolve_grounding_citation_url(good_redirect, http_client=FakeStreamClient(_good_handler))
+    assert resolved == final_cbic
+    assert calls == [
+        ("HEAD", good_redirect),
+        ("GET", good_redirect),
+        ("HEAD", hop2_redirect),
+    ]
+
+    # 2. Google redirect -> evil / lookalike host is discarded without fetching the evil host
+    evil_calls: list[tuple[str, str]] = []
+    evil_redirect = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQ_evil"
+
+    class FakeEvilClient:
+        @contextmanager
+        def stream(self, method: str, url: str, timeout=None, follow_redirects=False, headers=None):
+            evil_calls.append((method, url))
+            if url != evil_redirect:
+                raise AssertionError(f"Must never fetch non-Google host: {url}")
+            yield FakeResp(302, "https://cbic.gov.in.evil.com/fake")
+
+        def close(self):
+            pass
+
+    assert policy_engine.resolve_grounding_citation_url(evil_redirect, http_client=FakeEvilClient()) is None
+    assert evil_calls == [("HEAD", evil_redirect)]
+
+    # 3. Non-Google host is NEVER fetched (0 HTTP calls) and discarded
+    nongoogle_calls: list[str] = []
+
+    class FakeFailIfCalledClient:
+        @contextmanager
+        def stream(self, method: str, url: str, **kwargs):
+            nongoogle_calls.append(url)
+            raise AssertionError("Non-Google URL must never be fetched")
+
+        def close(self):
+            pass
+
+    assert (
+        policy_engine.resolve_grounding_citation_url(
+            "https://evil.example/redirect",
+            http_client=FakeFailIfCalledClient(),
+        )
+        is None
+    )
+    assert nongoogle_calls == []
+    assert cfg.is_google_grounding_redirect("http://vertexaisearch.cloud.google.com/x") is False
+    assert cfg.is_google_grounding_redirect("https://user@vertexaisearch.cloud.google.com/x") is False
+    assert cfg.is_google_grounding_redirect("https://vertexaisearch.cloud.google.com:8443/x") is False
+
+    # 4. Timeout is caught cleanly and discarded (returns None)
+    class FakeTimeoutClient:
+        @contextmanager
+        def stream(self, method: str, url: str, **kwargs):
+            raise httpx.TimeoutException("timed out")
+
+        def close(self):
+            pass
+
+    assert policy_engine.resolve_grounding_citation_url(good_redirect, http_client=FakeTimeoutClient()) is None
+
+    # 5. discover_live_cbic_with_neon stores resolved URL and counts unresolvable as discarded
+    monkeypatch.setattr(policy_engine, "GEMINI_API_KEY", "test-key")
+
+    class FakeScanClient:
+        def __init__(self, api_key: str):
+            self.interactions = self
+
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                output_text="Notification from CBIC portal.",
+                steps=[
+                    SimpleNamespace(
+                        type="model_output",
+                        content=[
+                            SimpleNamespace(
+                                annotations=[
+                                    {"url": good_redirect, "title": "cbic.gov.in"},
+                                    {"url": evil_redirect, "title": "evil"},
+                                    {"url": "https://taxguru.in/article", "title": "taxguru"},
+                                ]
+                            )
+                        ],
+                    )
+                ],
+                usage=SimpleNamespace(total_tokens=19),
+            )
+
+    monkeypatch.setattr(policy_engine.genai, "Client", FakeScanClient)
+    monkeypatch.setattr(
+        policy_engine,
+        "resolve_grounding_citation_url",
+        lambda u: final_cbic if u == good_redirect else None,
+    )
+    summary, cits, discarded, tok = policy_engine.discover_live_cbic_with_neon("Rule 47A", max_retries=0, base_delay=0.0)
+    assert summary == "Notification from CBIC portal."
+    assert cits == [{"title": "cbic.gov.in", "url": final_cbic}]
+    assert discarded == 2
+    assert tok == 19

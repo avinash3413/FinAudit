@@ -45,3 +45,17 @@ Temporary logger recorded `(hostname, title)` only (reverted cleanly after captu
 | `"GST Rule 37 180 days notification"` | `500` (2/2 attempts) | N/A | N/A | Upstream Gemini `BadRequestError: 400 {'message': 'Request blocked due to copyright/recitation content. Please modify your input and retry.', 'code': 'recitation'}` | N/A | N/A |
 
 **Finding:** Queries 1 and 2 returned genuine `cbic.gov.in` citations wrapped inside **`vertexaisearch.cloud.google.com`** Google grounding redirect URLs, which `is_allowed_source(url)` rejected because the redirect host itself is not `cbic.gov.in` / `cbic-gst.gov.in`. **B1 trigger MET.**
+
+---
+
+## Phase B1 — After SSRF-Safe Grounding Redirect Resolver (`vertexaisearch.cloud.google.com`)
+
+| Query | Before B1 | After B1 | Resolved URL | `source_verified` | Gate / Status | Tokens / Latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| `"CBIC Central Tax Rate Notification Rule 88D Rule 47A"` | `0` kept / `3` discarded (`False`) | **`1` kept** | `https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter6/rule47a_v1.00.html` | **`True`** | `PENDING` (`fits=0.9744`, `date=0.9724`, `binding=0.8719`) | `5538` / `29,711 ms` |
+| `"CBIC circular GST rate notification 2026"` | `0` kept / `2` discarded (`False`) | **`1` kept** | `https://taxinformation.cbic.gov.in/view-pdf/1003357/ENG/Circulars` | **`True`** | `BLOCKED_GUARDRAIL` (`fits=0.9728`, `date=0.0117`, `binding=0.9917` — no explicit effective date) | `2768` / `20,390 ms` |
+| `"GST Rule 37 180 days notification"` | `500` (`400 recitation`) | `500` (`400 recitation`) | N/A | N/A | Upstream Gemini copyright/recitation block | N/A / `16,257 ms` |
+
+## Phase B2 — Fixture Gate Margin Check
+
+**`SKIPPED`** — Both `fixture_unlock_392690` (`fits=0.9878`, `date=0.9929`, `binding=0.9464`) and `fixture_tighten_820750` (`fits=0.9905`, `date=0.9942`, `binding=0.9566`) cleared all thresholds (`0.60 / 0.55 / 0.50`) by `>0.35`. No fixture wording changes needed.

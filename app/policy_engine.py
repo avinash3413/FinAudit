@@ -16,7 +16,9 @@ import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal, Optional, TypeVar
+from urllib.parse import urljoin, urlparse
 
+import httpx
 from google import genai
 
 from app import db
@@ -26,6 +28,7 @@ from app.config import (
     GEMINI_DECISION_MODEL,
     GROUND_TRUTH_PATH,
     is_allowed_source,
+    is_google_grounding_redirect,
 )
 from app.gemini_extractor import _get_retryable_reason
 from app.models import (
@@ -431,6 +434,76 @@ def parse_circular_with_neon(
     return patch, _extract_tokens(inter)
 
 
+_GROUNDING_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
+_GROUNDING_HEAD_FALLBACK_STATUSES = (400, 403, 405, 501)
+
+
+def resolve_grounding_citation_url(
+    url: str,
+    *,
+    timeout_sec: float = 5.0,
+    max_redirects: int = 3,
+    http_client: Optional[Any] = None,
+) -> Optional[str]:
+    """Resolve Google grounding redirect URLs safely (max 3 hops, 5s total, headers only).
+
+    Never fetches any non-Google host. Returns the final resolved URL only if it passes
+    `is_allowed_source`; otherwise returns None.
+    """
+    raw = (url or "").strip()
+    if not raw:
+        return None
+    if is_allowed_source(raw):
+        return raw
+    if not is_google_grounding_redirect(raw):
+        return None
+
+    deadline = time.monotonic() + float(timeout_sec)
+    headers = {"User-Agent": "FinAudit-CitationResolver/1.0"}
+    own_client = http_client is None
+    client = (
+        httpx.Client(follow_redirects=False, trust_env=False, headers=headers)
+        if own_client
+        else http_client
+    )
+    try:
+        current = raw
+        for _ in range(max_redirects):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            try:
+                with client.stream("HEAD", current, timeout=remaining, follow_redirects=False, headers=headers) as resp:
+                    status = resp.status_code
+                    location = resp.headers.get("location")
+                if status in _GROUNDING_HEAD_FALLBACK_STATUSES:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        return None
+                    with client.stream("GET", current, timeout=remaining, follow_redirects=False, headers=headers) as resp:
+                        status = resp.status_code
+                        location = resp.headers.get("location")
+            except Exception:
+                return None
+
+            if status not in _GROUNDING_REDIRECT_STATUSES or not location:
+                return None
+            next_url = urljoin(current, location.strip())
+            parsed_next = urlparse(next_url)
+            if parsed_next.scheme.lower() not in ("http", "https"):
+                return None
+            if parsed_next.username is not None or parsed_next.password is not None:
+                return None
+            if is_google_grounding_redirect(next_url):
+                current = next_url
+                continue
+            return next_url if is_allowed_source(next_url) else None
+        return None
+    finally:
+        if own_client:
+            client.close()
+
+
 def discover_live_cbic_with_neon(
     query: str,
     max_retries: int = 3,
@@ -461,17 +534,21 @@ def discover_live_cbic_with_neon(
     )
     allowed_citations: list[dict[str, str]] = []
     discarded_count = 0
-    seen_urls: set[str] = set()
+    seen_raw_urls: set[str] = set()
+    seen_resolved_urls: set[str] = set()
     for st in getattr(inter, "steps", []) or []:
         if getattr(st, "type", "") == "model_output":
             for c in getattr(st, "content", []) or []:
                 for a in getattr(c, "annotations", []) or []:
                     url = str((a.get("url") if isinstance(a, dict) else getattr(a, "url", "")) or "").strip()
                     title = str((a.get("title") if isinstance(a, dict) else getattr(a, "title", "")) or url)
-                    if url and url not in seen_urls:
-                        seen_urls.add(url)
-                        if is_allowed_source(url):
-                            allowed_citations.append({"title": title, "url": url})
+                    if url and url not in seen_raw_urls:
+                        seen_raw_urls.add(url)
+                        resolved = resolve_grounding_citation_url(url)
+                        if resolved:
+                            if resolved not in seen_resolved_urls:
+                                seen_resolved_urls.add(resolved)
+                                allowed_citations.append({"title": title, "url": resolved})
                         else:
                             discarded_count += 1
     summary_text = (inter.output_text or "").strip()
