@@ -1,15 +1,14 @@
 # FinAudit — Neuro-Symbolic GST Audit & DRC-01C Defense Workbench
 
-- **Live Deployment (Cloud Run, `asia-south1`):** [https://finaudit-75993324243.asia-south1.run.app](https://finaudit-75993324243.asia-south1.run.app)
-- **Live Demo Walkthrough:** [HACKATHON_DEMO_SCRIPT.md](HACKATHON_DEMO_SCRIPT.md) (3-minute click-by-click run-of-show & judge Q&A)
+**Live Deployment (Cloud Run, `asia-south1`):** [https://finaudit-75993324243.asia-south1.run.app](https://finaudit-75993324243.asia-south1.run.app)
 
 FinAudit combines **Gemini 4 multimodal perception, calibrated policy gating, and grounded legal reasoning** with **zero-hallucination deterministic Python verification** for Indian GST compliance and Form GST DRC-01C defense.
 
-| Act 1 · Verbatim Vision & Deterministic Traps | Act 2 · 4-Bucket Recon & DPDP-Shielded DRC-01C Reply |
+| Invoice Audit & Forensics | GSTR-2B Reconciliation & DRC-01C Defense |
 | :---: | :---: |
-| ![Act 1 Invoice 04 red bboxes and GSTIN trap](docs/screenshots/01_act1_trap_bboxes.png)<br/>*Tier 0 RS256 QR (`0 tok`) + `gemini-helium` red bounding boxes catching Mod-36 `'T'` & `+₹150` math traps* | ![Act 2 DRC-01C reconciliation, SSE tool trace, grounded reply](docs/screenshots/02_act2_drc01c_defense.png)<br/>*`₹2,06,999.25` (`+121.48%`) DRC-01C defense streamed by `gemini-4-neon` with `<PAN_1>` / `<EMAIL_1>` DPDP masking* |
-| **Act 3A · Sub-Second `gemini-decision-2` Guardrail** | **Act 3B · Pre-Approval Blast Radius & `Policy v1.1`** |
-| ![Act 3 Decision-2 sub-second guardrail blocking non-binding MoF draft](docs/screenshots/03_act3_guardrail_block.png)<br/>*`gemini-decision-2` (`0` output tokens, `<1s`) blocks non-binding rumours & short-circuits `gemini-4-neon`* | ![Act 3 Policy v1.1 HSN blast radius unlocking ₹12,000](docs/screenshots/04_act3_policy_v1_1_blast.png)<br/>*Deterministic blast-radius preview (`+₹12,000` ITC on HSN `392690`), SHA-256 `v1.1` commit & 1-click rollback* |
+| ![Invoice Audit & Forensics](docs/screenshots/01_act1_trap_bboxes.png)<br/>*Tier 0 RS256 QR (`0 tok`) + `gemini-helium` red bounding boxes catching Mod-36 `'T'` & `+₹150` math traps* | ![GSTR-2B Reconciliation & DRC-01C Defense](docs/screenshots/02_act2_drc01c_defense.png)<br/>*`₹2,06,999.25` (`+121.48%`) DRC-01C defense streamed by `gemini-4-neon` with `<PAN_1>` / `<EMAIL_1>` DPDP masking* |
+| **Zero-Token Policy Guardrail** | **Pre-Approval Blast Radius & Policy v1.1** |
+| ![Zero-Token Policy Guardrail](docs/screenshots/03_act3_guardrail_block.png)<br/>*`gemini-decision-2` (`0` output tokens, `<1s`) blocks non-binding rumours & short-circuits `gemini-4-neon`* | ![Pre-Approval Blast Radius & Policy v1.1](docs/screenshots/04_act3_policy_v1_1_blast.png)<br/>*Deterministic blast-radius preview (`+₹12,000` ITC on HSN `392690`), SHA-256 `v1.1` commit & 1-click rollback* |
 
 ## Architecture (4-Layer Neuro-Symbolic Stack)
 
@@ -42,7 +41,7 @@ flowchart TD
 3. **Policy Gate (HITL):** Ingest synthetic demo notification fixtures (`DEMO-01/2026-CT(Rate)`, `DEMO-02/2026-CT(Rate)`, `DEMO-03`), live CBIC web discoveries (`Scan Live`), or pasted notification text. `gemini-decision-2` blocks non-binding rumours or undated drafts; approved proposals create SHA-256 hash-chained immutable policy versions (`v1.0 → v1.1`) with pre-approval rupee blast-radius simulation and 1-click rollback.
 
 ### Enterprise Trust & Governance
-- **DPDP PII Shield (Scoped Honestly):** During **Investigation Agent** runs (`gemini-4-neon`) and manual policy-text pasting, extracted PAN, sole-proprietor GSTIN PAN segments, phone numbers, emails, UPI VPAs, and bank account / IFSC fields are masked in server memory before leaving the host and re-hydrated locally in the streamed deliverable. Every trace includes an expandable *Inspect Redacted Payload* proof. *(Stateless Tier 2 `gemini-helium` OCR passes `store=False` to opt out of server-side interaction retention while inspecting raw invoice pixels to read fields and checksums verbatim.)*
+- **DPDP PII Shield:** During **Investigation Agent** runs (`gemini-4-neon`) and manual policy-text pasting, extracted PAN, sole-proprietor GSTIN PAN segments, phone numbers, emails, UPI VPAs, and bank account / IFSC fields are masked in server memory before leaving the host and re-hydrated locally in the streamed deliverable. Every trace includes an expandable *Inspect Redacted Payload* proof. *(Stateless Tier 2 `gemini-helium` OCR passes `store=False` to opt out of server-side interaction retention while inspecting raw invoice pixels to read fields and checksums verbatim.)*
 - **Maker-Checker RBAC Simulation:** Header role switcher (`Junior Associate` vs `Partner CA`, enforced server-side via `X-FinAudit-Role`). Junior Associates can audit and stage circulars, while approving, rejecting, or rolling back policy versions requires `partner_ca` (`HTTP 403` otherwise).
 - **One-Click CA Audit Pack (`.zip`):** Pure-Python export containing a print-ready `audit_report.html` certificate, `deliverable.md`, and machine-readable `verification_certificate.json` with `record_sha256`, `policy_sha256`, and `prev_policy_sha256` chain validation. If an AI draft was generated under a different policy version (e.g. after rolling back `v1.1 → v1.0`), the pack flags `deliverable_stale: true` and `has_current_ai_deliverable: false` and renders a prominent `STALE POLICY WARNING` banner in both Markdown and HTML outputs.
 
@@ -136,7 +135,7 @@ gcloud run deploy finaudit \
 Subsequent clean redeploys (preserving `GEMINI_API_KEY` secret binding):
 
 ```bash
-gcloud run deploy finaudit --source . --region asia-south1 --max-instances 1 --allow-unauthenticated --set-env-vars FINAUDIT_SESSION_ISOLATION=1,FINAUDIT_DEMO_MODE=1 --quiet
+gcloud run deploy finaudit --source . --region asia-south1 --max-instances 1 --allow-unauthenticated --update-env-vars FINAUDIT_SESSION_ISOLATION=1,FINAUDIT_DEMO_MODE=1 --quiet
 ```
 
 Smoke check:
