@@ -59,3 +59,43 @@ Temporary logger recorded `(hostname, title)` only (reverted cleanly after captu
 ## Phase B2 — Fixture Gate Margin Check
 
 **`SKIPPED`** — Both `fixture_unlock_392690` (`fits=0.9878`, `date=0.9929`, `binding=0.9464`) and `fixture_tighten_820750` (`fits=0.9905`, `date=0.9942`, `binding=0.9566`) cleared all thresholds (`0.60 / 0.55 / 0.50`) by `>0.35`. No fixture wording changes needed.
+
+### B1 Direct Read-Only `discover_live_cbic_with_neon` Kept/Discarded Follow-Up
+- `"CBIC Central Tax Rate Notification Rule 88D Rule 47A"`: `kept=0`, `discarded=0`, `tok=1309` (Gemini Search returned no annotations on that specific sample call; non-deterministic web retrieval).
+- `"CBIC circular GST rate notification 2026"`: `kept=1`, `discarded=1`, `tok=2205`, `urls=['https://taxinformation.cbic.gov.in/view-pdf/1010798/ENG/Notifications']`.
+
+## Phase B3 — Provenance Badge Polish & SDK Pin
+- Renamed `'CBIC-domain source'` → `'CBIC-domain citation'` in `static/app.js` and added assertion in `tests/test_enterprise_trust.py` (`57 passed in 2.68s`).
+- Kept `requirements.txt` at `google-genai>=3.8.0` (verified wheel contains `decisions`).
+
+---
+
+## Phase C — Browser Run-of-Show (`1440×900`, `agent-browser`, Spotless DB)
+
+Server: `127.0.0.1:8080`, `FINAUDIT_SESSION_ISOLATION=0`, `FINAUDIT_DEMO_MODE=0`, `cfg.DB_PATH=/tmp/finaudit.db` reset to `v1.0` (`0` proposals, `0` audits).
+
+| Beat | Action | Measured Wall-Clock | Result / Tokens |
+| --- | --- | --- | --- |
+| Beat 1A | Click `01 · Signed e-Invoice QR` | **`74 ms`** (`43 ms` backend) | `PASS` · `TIER_0_FAST_PATH` · `0 tok` · `₹36,000` protected |
+| Beat 1B | Click `04 · GSTIN & ₹150 Math Variance` | **`6,253 ms`** (`6,226 ms` backend) | `BLOCK` · `TIER_3_HUMAN_REVIEW` · `5,129 tok` · `₹12,600` at risk · `Supplier GSTIN` chip clicked |
+| Beat 1C | Click `06 · Foreign SaaS (RCM)` | **`5,903 ms`** backend | `WARN_BLOCK` · `5,013 tok` · `₹15,480` RCM cash tax |
+| Pre-stage `03` | Click `03 · Legacy 12% GST Slab` | **`6,001 ms`** backend | `BLOCK` · `5,161 tok` (`4/6 audited`) |
+| Beat 2A | Click `Run GSTR-2B Reconciliation` | `< 1 s` (verified `reconVisible: true` on 1s poll) | `DRC-01C Triggered` · `₹2,06,999.25` (`+121.48%`) |
+| Beat 2B | Click `Draft DRC-01C Part B Reply` | **`28.4 s`** first md · **`45.8 s`** `Completed` | `DPDP Shield · 11 PII fields masked` (by `10.9 s`) · `35,215 tok` · `4,884` chars md |
+| Beat 3A | Click `MoF Consultation Draft (Undated · Non-Binding)` | **`≤ 683 ms`** | `LOCKED · BLOCKED` · `gemini-decision-2 · Neon short-circuited (0 tok)` · `291 tok` |
+| Beat 3B Stage | Click `HSN 392690 Transitional 12% Slab (+₹12,000 ITC)` | **`10,685 ms`** | `GATE PASSED` · `1` flip · `+₹12,000` · `3,271 tok` |
+| Beat 3B RBAC | Toggle `Junior Associate` → `Partner CA` | Instant (sync DOM) | `Locked · Partner CA Required` (`disabled=true`) → `Approve & Activate` (`disabled=false`) |
+| Beat 3B Approve | Click `Approve & Activate` | **`≤ 1,689 ms`** | `Policy v1.1` · `₹36,000 → ₹48,000` (`+₹12,000`) · `54,080 LLM tok` exact total |
+| Beat 3B Rollback | Click `Reset to v1.0` | **`≤ 1,383 ms`** | `Policy v1.0` · `₹48,000 → ₹36,000` restored |
+
+### Observations & Minor Mismatches Found
+1. **Live scan Query 3 (`"GST Rule 37 180 days notification"`)**: Upstream Gemini API returned HTTP `400` (`code: 'recitation'`, surfaced as HTTP `500`) on 2/2 attempts before and after B1.
+2. **Staged Proposal Queue subtext**: `formatProposalSource('fixture')` in `static/app.js` renders `'CBIC Circular'` next to the `SYNTHETIC DEMO` pill in the bottom-left queue row (minor copy inconsistency; top card heading is already `'SYNTHETIC DEMO NOTIFICATIONS'`).
+3. **Scroll framing in `02_act2_drc01c_defense.png`**: DRC-01C banner, buckets, reconciliation rows, trace (`Completed`), `DPDP Shield · 11 PII fields masked`, and `cbic.gov.in` citations all fit cleanly; the `Form GST DRC-01C Part B Draft` header and action buttons are visible at the bottom-right with the table below the fold.
+4. **Console errors in Act 1**: `errors: []`.
+
+### Screenshots Replaced (`1440×900` RGB, Verified via `PIL.Image` & Visual Read)
+- `docs/screenshots/01_act1_trap_bboxes.png` — `(1440, 900) RGB`, spotless `Policy v1.0` (`0` pending), `04` red bboxes, `Supplier GSTIN` highlighted.
+- `docs/screenshots/02_act2_drc01c_defense.png` — `(1440, 900) RGB`, `Completed`, `11 PII fields masked`, `35,215 tok`.
+- `docs/screenshots/03_act3_guardrail_block.png` — `(1440, 900) RGB`, `SYNTHETIC DEMO NOTIFICATIONS`, `Neon short-circuited (0 tok)`, `291 tok`.
+- `docs/screenshots/04_act3_policy_v1_1_blast.png` — `(1440, 900) RGB`, `Policy v1.1` active, `₹48,000` (`+₹12,000` jump), `54,080 LLM tok`.
