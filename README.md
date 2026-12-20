@@ -6,9 +6,9 @@ FinAudit combines **Gemini 4 multimodal perception, calibrated policy gating, an
 
 | Invoice Audit & Forensics | GSTR-2B Reconciliation & DRC-01C Defense |
 | :---: | :---: |
-| ![Invoice Audit & Forensics](docs/screenshots/01_act1_trap_bboxes.png)<br/>*Tier 0 RS256 QR (`0 tok`) + `gemini-helium` red bounding boxes catching Mod-36 `'T'` & `+₹150` math traps* | ![GSTR-2B Reconciliation & DRC-01C Defense](docs/screenshots/02_act2_drc01c_defense.png)<br/>*`₹2,06,999.25` (`+121.48%`) DRC-01C defense streamed by `gemini-4-neon` with `<PAN_1>` / `<EMAIL_1>` DPDP masking* |
+| ![Invoice Audit & Forensics](docs/screenshots/01_invoice_audit_bboxes.png)<br/>*Tier 0 RS256 QR (`0 tok`) + `gemini-helium` red bounding boxes catching Mod-36 `'T'` & `+₹150` math traps* | ![GSTR-2B Reconciliation & DRC-01C Defense](docs/screenshots/02_gstr2b_drc01c_defense.png)<br/>*`₹2,06,999.25` (`+121.48%`) DRC-01C defense streamed by `gemini-4-neon` with `<PAN_1>` / `<EMAIL_1>` DPDP masking* |
 | **Zero-Token Policy Guardrail** | **Pre-Approval Blast Radius & Policy v1.1** |
-| ![Zero-Token Policy Guardrail](docs/screenshots/03_act3_guardrail_block.png)<br/>*`gemini-decision-2` (`0` output tokens, `<1s`) blocks non-binding rumours & short-circuits `gemini-4-neon`* | ![Pre-Approval Blast Radius & Policy v1.1](docs/screenshots/04_act3_policy_v1_1_blast.png)<br/>*Deterministic blast-radius preview (`+₹12,000` ITC on HSN `392690`), SHA-256 `v1.1` commit & 1-click rollback* |
+| ![Zero-Token Policy Guardrail](docs/screenshots/03_policy_guardrail_block.png)<br/>*`gemini-decision-2` (`0` output tokens, `<1s`) blocks non-binding rumours & short-circuits `gemini-4-neon`* | ![Pre-Approval Blast Radius & Policy v1.1](docs/screenshots/04_policy_v1_1_blast_radius.png)<br/>*Deterministic blast-radius preview (`+₹12,000` ITC on HSN `392690`), SHA-256 `v1.1` commit & 1-click rollback* |
 
 ## Architecture (4-Layer Neuro-Symbolic Stack)
 

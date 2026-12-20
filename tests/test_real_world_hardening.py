@@ -48,12 +48,12 @@ def _qr_png_bytes(payload: str) -> bytes:
     return buf.getvalue()
 
 
-def test_non_invoice_and_michelin_empty_doc_blocked():
+def test_non_invoice_and_logo_only_empty_doc_blocked():
     # Explicit is_tax_invoice=False
     ext_flag = InvoiceExtraction(
         is_tax_invoice=False,
-        document_rejection_reason="Cartoon tire mascot photo, not an invoice.",
-        supplier_name="MICHELIN",
+        document_rejection_reason="Sample brand logo image, not an invoice.",
+        supplier_name="SAMPLE_LOGO",
     )
     rep1 = verify_invoice(ext_flag)
     assert rep1.decision == "BLOCK"
@@ -63,7 +63,7 @@ def test_non_invoice_and_michelin_empty_doc_blocked():
     assert rep1.itc_at_risk == 0.0
 
     # Even if LLM leaves is_tax_invoice=True, empty invoice_no/value/lines is blocked
-    ext_empty = InvoiceExtraction(supplier_name="MICHELIN", invoice_no="", taxable_value=0.0, total_value=0.0)
+    ext_empty = InvoiceExtraction(supplier_name="SAMPLE_LOGO", invoice_no="", taxable_value=0.0, total_value=0.0)
     rep2 = verify_invoice(ext_empty)
     assert rep2.decision == "BLOCK"
     assert "INVALID_TAX_DOCUMENT" in rep2.compliance_codes
@@ -293,14 +293,14 @@ def test_kpi_demo_custom_counts_dedup_and_tab1_sync_to_recon():
     db_mod.save_audit(
         InvoiceAuditRecord(
             audit_id="aud_bad_doc",
-            filename="michelin.png",
-            image_url="/uploads/michelin.png",
+            filename="logo_only.png",
+            image_url="/uploads/logo_only.png",
             is_demo=False,
             model_used="gemini-helium",
             tokens_used=50,
             latency_ms=40,
-            extraction=InvoiceExtraction(is_tax_invoice=False, supplier_name="MICHELIN"),
-            verification=verify_invoice(InvoiceExtraction(is_tax_invoice=False, supplier_name="MICHELIN")),
+            extraction=InvoiceExtraction(is_tax_invoice=False, supplier_name="SAMPLE_LOGO"),
+            verification=verify_invoice(InvoiceExtraction(is_tax_invoice=False, supplier_name="SAMPLE_LOGO")),
             created_at=datetime.now(timezone.utc).isoformat(),
         )
     )
@@ -310,14 +310,14 @@ def test_kpi_demo_custom_counts_dedup_and_tab1_sync_to_recon():
     assert kpis["custom_audited_count"] == 2
     assert "total_itc_at_risk" in kpis
 
-    # Sync Tab 1 audits into Tab 2 reconciliation (adds SYNC-2026-777, skips invalid michelin.png & existing INV/26-27/101)
+    # Sync Tab 1 audits into Tab 2 reconciliation (adds SYNC-2026-777, skips invalid logo_only.png & existing INV/26-27/101)
     sync_res = client.post("/api/reconcile/sync-audits")
     assert sync_res.status_code == 200
     body = sync_res.json()
     assert body["synced_added"] == 1
     inv_nos = [r.get("pr_invoice_no") for r in body["reconciliation"]["rows"]]
     assert "SYNC-2026-777" in inv_nos
-    assert "MICHELIN" not in [r.get("supplier_name") for r in body["reconciliation"]["rows"]]
+    assert "SAMPLE_LOGO" not in [r.get("supplier_name") for r in body["reconciliation"]["rows"]]
     # Syncing again is idempotent (0 newly added)
     sync_res2 = client.post("/api/reconcile/sync-audits")
     assert sync_res2.status_code == 200
@@ -410,8 +410,8 @@ def test_multislab_math_decorative_qr_quarantine_blast_filter_and_total_tokens()
             model_used="gemini-helium",
             tokens_used=50,
             latency_ms=40,
-            extraction=InvoiceExtraction(is_tax_invoice=False, supplier_name="MICHELIN"),
-            verification=verify_invoice(InvoiceExtraction(is_tax_invoice=False, supplier_name="MICHELIN")),
+            extraction=InvoiceExtraction(is_tax_invoice=False, supplier_name="SAMPLE_LOGO"),
+            verification=verify_invoice(InvoiceExtraction(is_tax_invoice=False, supplier_name="SAMPLE_LOGO")),
             created_at=datetime.now(timezone.utc).isoformat(),
         )
     )

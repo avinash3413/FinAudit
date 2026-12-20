@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-FinAudit Hackathon Demo Data Generator
+FinAudit Synthetic Demo Data Generator
 ======================================
 Self-contained generator producing synthetic Indian B2B GST test data,
 RSA-2048 IRP keys, 1240x1754 invoice PNGs, Purchase Register CSV (12 rows),
