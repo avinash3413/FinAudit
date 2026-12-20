@@ -2478,7 +2478,7 @@ function renderPolicyState() {
           const badgeCls = verified
             ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
             : 'bg-amber-100 text-amber-900 border-amber-200';
-          const badgeLabel = verified ? 'CBIC-domain source' : 'Unverified source';
+          const badgeLabel = verified ? 'CBIC-domain citation' : 'Unverified source';
           const parts = [
             `<div class="flex items-center justify-between gap-2 flex-wrap">`,
             `<span class="px-1.5 py-0.5 rounded border text-[9px] font-mono font-semibold ${badgeCls}">${escapeHtml(badgeLabel)}</span>`,

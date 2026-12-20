@@ -465,6 +465,8 @@ def test_health_policy_state_and_frontend_security_contracts():
     assert "function sanitizeHtml(" in app_js
     assert "redacted_payload_preview" in app_js
     assert "curRes.target_id !== r.run_id" in app_js
+    assert "CBIC-domain citation" in app_js
+    assert "CBIC-domain source" not in app_js
 
 
 def test_audit_pack_flags_stale_deliverable_after_policy_rollback(monkeypatch):
