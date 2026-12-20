@@ -18,7 +18,7 @@
 
 ## 60-Second Pre-Stage Setup Checklist
 
-1. **Run locally on `127.0.0.1:8080` for live stage pitches** (keeps the public Cloud Run URL `https://finaudit-75993324243.asia-south1.run.app` pristine on `Policy v1.0` with `0` cached audits for async judges clicking from `README.md`):
+1. **Run locally on `127.0.0.1:8080` for live stage pitches** (keeps the public Cloud Run URL `https://finaudit-75993324243.asia-south1.run.app` pristine on `Policy v1.0` with `0` cached audits; on the public URL, judges should audit **`03 · Legacy 12% GST Slab`** in Tab 1 first to see the header KPI strip jump `+₹12,000` when approving `Policy v1.1`):
    ```bash
    rm -f finaudit.db
    .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload
@@ -27,8 +27,8 @@
    - Open `http://127.0.0.1:8080` at width `>= 1280px` (`100%` or `90%` zoom) so the 3-column workbench renders side-by-side without cramped wrapping.
    - Confirm **`DPDP Shield: ON`**, **`Partner CA`**, and **`Policy v1.0`** appear cleanly in the top header (with no leftover rehearsal pending badge after resetting `finaudit.db`).
 3. **Stage the database so live waits + narration clear `3:00` comfortably:**
-   > **Important code & timing detail:** `compute_blast_radius()` evaluates unaudited demo invoices using `demo_data/ground_truth.json`, so Tab 3's **Pre-Approval Blast Radius** card *always* shows `Invoices Flipped: 1` and `+₹12,000`. However, the **top header KPI strip** (`ITC Verified & Protected`) only sums invoices saved in SQLite — so `03 · Legacy 12% GST Slab` *must* be audited beforehand for the header KPI to jump `+₹12,000` live in Act 3. Pre-auditing `06` also saves an `~8s` live vision wait in Beat 1C.
-   - **Recommended (Stage-verified 4-pre / 2-live split):** Before stepping on stage, click **`02 · Camera Scan Invoice`**, **`03 · Legacy 12% GST Slab`**, **`05 · Domestic GTA (RCM)`**, and **`06 · Foreign SaaS (RCM)`** once so they are saved in SQLite, leaving **`01 · Signed e-Invoice QR`** (`~35ms` Tier 0 live) and **`04 · GSTIN & ₹150 Math Variance`** (`~8.4s` live `gemini-helium` red-bbox scan) fresh for live clicks.
+   > **Important code & timing detail (measured 2026-12-20, `1440×900`):** `compute_blast_radius()` evaluates unaudited demo invoices using `demo_data/ground_truth.json`, so Tab 3's **Pre-Approval Blast Radius** card *always* shows `Invoices Flipped: 1` and `+₹12,000`. However, the **top header KPI strip** (`ITC Verified & Protected`) only sums invoices saved in SQLite — so `03 · Legacy 12% GST Slab` *must* be audited beforehand for the header KPI to jump `+₹12,000` live in Act 3. Cold live waits alone (`01`: `74 ms`, `04`: `6.3 s`, `06`: `5.9 s`, `03`: `6.0 s`, `DRC-01C`: `28.4 s` first md / `45.8 s` total, `3A`: `≤ 0.7 s`, `3B stage`: `10.7 s`, `3B approve`: `≤ 1.7 s`, `3B rollback`: `≤ 1.4 s`) total **`~78 s`**, which combined with `~2:20` narration exceeds `3:00` — **pre-audit `02`/`03`/`05`/`06`**, **switch to Tab 3 `~3–5 s` after Part B Markdown starts streaming**, and **skip the 3 s RBAC toggle if past `2:25`** to stay comfortably under `3:00`.
+   - **Recommended (Stage-verified 4-pre / 2-live split):** Before stepping on stage, click **`02 · Camera Scan Invoice`**, **`03 · Legacy 12% GST Slab`**, **`05 · Domestic GTA (RCM)`**, and **`06 · Foreign SaaS (RCM)`** once so they are saved in SQLite, leaving **`01 · Signed e-Invoice QR`** (`~74 ms` UI / `43 ms` backend Tier 0 live) and **`04 · GSTIN & ₹150 Math Variance`** (`~6.3 s` live `gemini-helium` red-bbox scan) fresh for live clicks.
    - **Alternative (Clean slate):** Leave the database empty and click **`Audit All 6 Invoices`** off-camera before Act 1; clicking any audited card opens its saved proof instantaneously.
 
 ---
@@ -50,12 +50,12 @@
 
 #### Beat 1A: Tier 0 Fast-Path (`0:20–0:35`)
 - **On screen / Click:** Click **`01 · Signed e-Invoice QR`** (`Vanguard Compute · ₹2,36,000 · Tier 0 Crypto`).
-- **What judges see:** Instant `PASS` badge, `TIER_0_FAST_PATH`, `0 tok` (OpenCV + RS256 signature verification in `~35ms`), **`₹36,000`** IGST protected.
+- **What judges see:** Instant `PASS` badge, `TIER_0_FAST_PATH`, `0 tok` (OpenCV + RS256 signature verification in `43 ms` backend / `74 ms` UI), **`₹36,000`** IGST protected.
 - **Say:**
   > "First, knowing when not to call an LLM. This e-invoice carries a signed QR. OpenCV and RS256 verify it locally in thirty-five milliseconds—zero tokens, instant pass, thirty-six thousand rupees protected."
 
 #### Beat 1B: Verbatim Vision + Deterministic Trap Catch (`0:35–1:02`)
-- **On screen / Click:** Click **`04 · GSTIN & ₹150 Math Variance`** (`Unitech Hydraulics · ₹82,750 · Checksum & total`). Once loaded (`~8s`), hover or click a red error chip (`Supplier GSTIN` / `Grand Total`) below the invoice image to pulse its linked check card, then point to **`Quarantined from PR`** and **`CA Audit Pack`** (one-click `.zip` with print-ready HTML certificate, Markdown deliverable, and SHA-256 verification JSON).
+- **On screen / Click:** Click **`04 · GSTIN & ₹150 Math Variance`** (`Unitech Hydraulics · ₹82,750 · Checksum & total`). Once loaded (`~6.3 s`), hover or click a red error chip (`Supplier GSTIN` / `Grand Total`) below the invoice image to pulse its linked check card, then point to **`Quarantined from PR`** and **`CA Audit Pack`** (one-click `.zip` with print-ready HTML certificate, Markdown deliverable, and SHA-256 verification JSON).
 - **What judges see:** Stateless `gemini-helium` (`store=False`) extracts fields verbatim with red bounding boxes on `supplier_gstin` (`24AABCU9603R1ZY` vs. expected Mod-36 check digit `'T'` → `24AABCU9603R1ZT`) and `total_value` (`₹82,750` printed vs. `₹82,600` computed, `Δ = +₹150`). Escalates to `TIER_3_HUMAN_REVIEW`, decision `BLOCK`, blocking **`₹12,600`** ITC.
 - **Say:**
   > "No QR here, so stateless Gemini Helium extracts fields verbatim with bounding boxes—never auto-correcting errors. Watch the linked proof cards: Python catches a forged GSTIN check digit—Y printed, T expected—plus a hundred-fifty-rupee total mismatch. Blocked automatically."
@@ -77,7 +77,7 @@
   > "Next, monthly reconciliation. Twelve purchase rows against eleven GSTR-2B entries trigger a red DRC-01C notice—a two-lakh-rupee gap and seven days to reply. Python normalizes invoice numbers, flags Rule 37 unpaid bills, isolates pending credit notes and blocked credits, and excludes reverse-charge freight."
 
 #### Beat 2B: Streaming Grounded Legal Reply (`1:38–2:10`)
-- **On screen / Click:** Click **`Draft DRC-01C Part B Reply`**. *(Pacing cue: `DPDP Shield · 11 PII fields masked` appears immediately, tool call + search run in `~6–10s`, and Part B Markdown begins streaming at `~26s`. **Switch to Tab 3 `~3–5s` after the Part B table begins rendering**—the SSE stream finishes safely in the background.)*
+- **On screen / Click:** Click **`Draft DRC-01C Part B Reply`**. *(Pacing cue: `DPDP Shield · 11 PII fields masked` appears by `~10.9 s`, Part B Markdown begins streaming at `~28.4 s`, and full stream completes in `~45.8 s`. **Switch to Tab 3 `~3–5 s` after the Part B table begins rendering**—the SSE stream finishes safely in the background.)*
 - **What judges see:** Live SSE **`Investigation Trace`** showing `gemini-4-neon` calling `get_reconciliation_summary` and `google_search`, the **`DPDP Shield`** pill with expandable **`Inspect Redacted Payload`** proof showing `<PAN_1>` / `<PHONE_1>` / `<EMAIL_1>` / `<BANK_1>` masking before leaving the server, **`Grounded CBIC / Legal Sources`** pills, and the filing-ready **`Form GST DRC-01C Part B Draft`** Markdown table.
 - **Say (narrate while it streams):**
   > "Watch Gemini 4 Neon stream the defense live, with vendor PII masked in memory under DPDP Shield. First it calls our Python tool so every rupee comes from code, never memory. Then Google Search grounds CBIC rules—Rule 88D, Section 16(2)(aa), Section 17(5)—into a filing-ready Part B reply."
@@ -94,7 +94,7 @@
 
 #### Beat 3B: Blast-Radius Preview, RBAC Sign-Off & Rollback (`2:22–2:50`)
 - **On screen / Click:**
-  1. Click **`HSN 392690 Transitional 12% Slab (+₹12,000 ITC)`** (`Synthetic Demo Notification DEMO-01/2026-CT(Rate)` · `SYNTHETIC DEMO` · `+₹12k ITC`, stages in `~9s`).
+  1. Click **`HSN 392690 Transitional 12% Slab (+₹12,000 ITC)`** (`Synthetic Demo Notification DEMO-01/2026-CT(Rate)` · `SYNTHETIC DEMO` · `+₹12k ITC`, stages in `~10.7 s`).
   2. Point to **`3. Pre-Approval Blast Radius`**: **`Invoices Flipped: 1`** (`PC-26-0318 HSN 392690`: `BLOCK → PASS`), **`Net Eligible ITC Δ: +₹12,000`**.
   3. *(Optional 3-second RBAC proof — skip if clock is past `2:25`)* Toggle **`Junior Associate`** in the header to show **`Approve & Activate`** lock as **`Locked · Partner CA Required`** (`HTTP 403` server-side), then switch back to **`Partner CA`**.
   4. Click **`Approve & Activate`**.

@@ -1,6 +1,6 @@
 # FinAudit — Neuro-Symbolic GST Audit & DRC-01C Defense Workbench
 
-**Live Deployment (Cloud Run, `asia-south1`):** [https://finaudit-75993324243.asia-south1.run.app](https://finaudit-75993324243.asia-south1.run.app)  
+**Live Deployment (Cloud Run, `asia-south1`):** [https://finaudit-75993324243.asia-south1.run.app](https://finaudit-75993324243.asia-south1.run.app) *(session-isolated public URL: audit `03 · Legacy 12% GST Slab` in Tab 1 first if you want to watch the top header KPI strip jump `+₹12,000` when approving `Policy v1.1` in Tab 3)*  
 **Live Demo Walkthrough:** [HACKATHON_DEMO_SCRIPT.md](HACKATHON_DEMO_SCRIPT.md) (3-minute click-by-click run-of-show & judge Q&A)
 
 FinAudit combines **Gemini 4 multimodal perception, calibrated policy gating, and grounded legal reasoning** with **zero-hallucination deterministic Python verification** for Indian GST compliance and Form GST DRC-01C defense.
@@ -48,7 +48,7 @@ flowchart TD
 
 ### Security Model
 - **Simulated Maker-Checker Roles (Demo Only):** The `X-FinAudit-Role` header and header role switcher (`Junior Associate` / `Partner CA`) are a **demo stand-in** for server-verified SSO / Identity-Aware Proxy (IAP) identity assertions, not real authentication. In production, replace client-supplied role headers with verified SSO/IAP claims (for example, Cloud IAP JWT headers or OIDC group assertions).
-- **Live Web Scan Hardening:** `Scan Live` filters search citations against `CBIC_ALLOWED_DOMAINS` (`cbic.gov.in`, `cbic-gst.gov.in`, configurable via `FINAUDIT_CBIC_ALLOWED_DOMAINS`) using strict hostname matching, blocks proposals with `NO_RELEVANT_SOURCE` or no allowlisted citation before invoking the parser, and wraps regulatory text inside explicit untrusted-data delimiters when calling `gemini-4-neon`.
+- **Live Web Scan Hardening:** `Scan Live` resolves Google grounding redirect URLs (`vertexaisearch.cloud.google.com` only; max 3 hops, 5 s total, headers only, no cookies, never fetches any non-Google host) and filters final destinations against `CBIC_ALLOWED_DOMAINS` (`cbic.gov.in`, `cbic-gst.gov.in`, configurable via `FINAUDIT_CBIC_ALLOWED_DOMAINS`) using strict hostname matching. Allowed citations display the **`CBIC-domain citation`** provenance badge alongside `"AI-summarised web content — verify against the source link before approving."` Proposals with `NO_RELEVANT_SOURCE` or no allowlisted citation are blocked before invoking the parser, and regulatory text is wrapped inside explicit untrusted-data delimiters when calling `gemini-4-neon`.
 - **Session Isolation (Opt-In for Public Demos):** When `FINAUDIT_SESSION_ISOLATION=1` is enabled (such as on Cloud Run), each browser receives an `HttpOnly`, `SameSite=Lax` `finaudit_sid` cookie backed by an isolated SQLite file under `data/sessions/<sid>.db` with strict hex validation and best-effort 6-hour stale DB cleanup.
 
 ## Local Setup & Run
@@ -100,10 +100,10 @@ Start locally:
 | Benchmark / Suite | Scope | Verified Result |
 | --- | --- | --- |
 | **Deterministic Canary (`eval_canary.py --deterministic-only`)** | 6 curated sample invoices + bitemporal GST 2.0 (`2025-09-15` vs `2026-11-10`) + reconciliation | **6/6 PASS** (`100%` decision, router-tier & compliance-code parity) |
-| **Tier 0 Crypto Fast-Path (`01_einvoice_valid_qr.png`)** | OpenCV multi-pass QR decode + PyJWT RS256 signature verification | **~33–40 ms** · **`0` LLM tokens** · `₹36,000` IGST verified locally |
+| **Tier 0 Crypto Fast-Path (`01_einvoice_valid_qr.png`)** | OpenCV multi-pass QR decode + PyJWT RS256 signature verification | **`43 ms`** backend / **`74 ms`** UI click · **`0` LLM tokens** · `₹36,000` IGST verified locally |
 | **PR vs GSTR-2B Reconciliation** | 12 Purchase Register rows vs 11 GSTR-2B rows (`B1=4`, `B2=3`, `B3=3`, `B4=4`, `RCM Excl=1`) | Gap **`₹2,06,999.25`** (**`+121.48%`**) · DRC-01C triggered · `₹20,040` Sec 17(5) isolated |
-| **Policy Gate Short-Circuit (`gemini-decision-2`)** | Non-binding / undated draft (`v1beta` Decisions API) | **`<1 s`** · **`0` output tokens** (skips `gemini-4-neon` parser on gate fail) |
-| **Unit, API, Policy & Security Suite (`pytest`)** | Deterministic math/GSTIN, FastAPI routes, HITL policy lifecycle, RBAC, DPDP & audit-pack integrity | **100% passing** (offline-safe) |
+| **Policy Gate Short-Circuit (`gemini-decision-2`)** | Non-binding / undated draft (`v1beta` Decisions API) | **`276 ms`** API / **`≤ 683 ms`** UI (`291` Decision-2 tok, **`0`** Neon parse tok) |
+| **Unit, API, Policy & Security Suite (`pytest`)** | Deterministic math/GSTIN, FastAPI routes, HITL policy lifecycle, redirect resolver, RBAC, DPDP & audit-pack integrity | **`57 passed`** (offline-safe) |
 
 ### Reproducing Sample Demo Data
 
