@@ -67,8 +67,9 @@ def test_baseline_policy_v1_auto_seeded():
     assert len(body["versions"]) == 1
     assert len(body["fixtures"]) == 3
     fx0 = next(f for f in body["fixtures"] if f["fixture_id"] == "fixture_unlock_392690")
-    assert fx0["source_label"] == "CBIC Notification No. 09/2025-CT(Rate)"
-    assert "09/2025-Central Tax (Rate), dated 25-09-2025" in fx0["text"]
+    assert fx0["source_label"] == "Synthetic Demo Notification DEMO-01/2026-CT(Rate)"
+    assert "DEMO-01/2026-CT(Rate), dated 25-09-2025" in fx0["text"]
+    assert all(f.get("synthetic") is True for f in body["fixtures"])
 
 
 def test_fixture1_unlock_and_fixture2_trap_cumulative_and_rollback(monkeypatch):

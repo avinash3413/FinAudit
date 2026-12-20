@@ -94,7 +94,7 @@
 
 #### Beat 3B: Blast-Radius Preview, RBAC Sign-Off & Rollback (`2:22–2:50`)
 - **On screen / Click:**
-  1. Click **`HSN 392690 Transitional 12% Slab (+₹12,000 ITC)`** (`CBIC Notification No. 09/2025-CT(Rate)` · `+₹12k ITC`, stages in `~9s`).
+  1. Click **`HSN 392690 Transitional 12% Slab (+₹12,000 ITC)`** (`Synthetic Demo Notification DEMO-01/2026-CT(Rate)` · `SYNTHETIC DEMO` · `+₹12k ITC`, stages in `~9s`).
   2. Point to **`3. Pre-Approval Blast Radius`**: **`Invoices Flipped: 1`** (`PC-26-0318 HSN 392690`: `BLOCK → PASS`), **`Net Eligible ITC Δ: +₹12,000`**.
   3. *(Optional 3-second RBAC proof — skip if clock is past `2:25`)* Toggle **`Junior Associate`** in the header to show **`Approve & Activate`** lock as **`Locked · Partner CA Required`** (`HTTP 403` server-side), then switch back to **`Partner CA`**.
   4. Click **`Approve & Activate`**.
@@ -102,7 +102,7 @@
   6. Click **`Reset to v1.0`** in the **`Immutable Policy Ledger`** card.
 - **What judges see:** Exact pre-approval rupee impact, immutable cumulative policy versioning (`v1.0 → v1.1`), zero-token re-evaluation across open audits, and instant 1-click rollback.
 - **Say:**
-  > "Now a binding CBIC notification allowing transitional twelve percent on HSN 392690. The gate passes, Neon extracts the typed diff, and Python simulates the blast radius before approval: one invoice flips from block to pass, unlocking twelve thousand rupees. One click activates Policy v1.1 at zero tokens—and one click rolls back to v1.0."
+  > "Now a synthetic demo notification allowing transitional twelve percent on HSN 392690. The gate passes, Neon extracts the typed diff, and Python simulates the blast radius before approval: one invoice flips from block to pass, unlocking twelve thousand rupees. One click activates Policy v1.1 at zero tokens—and one click rolls back to v1.0."
 
 ---
 

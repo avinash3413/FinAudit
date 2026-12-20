@@ -2080,7 +2080,7 @@ async function ingestPolicyFixture(fixtureId) {
   const fixtureBtns = Array.from(document.querySelectorAll('.policy-fixture-btn'));
   fixtureBtns.forEach((b) => { b.disabled = true; });
   const clickedBtn = fixtureBtns.find((b) => b.dataset.fixtureId === fixtureId);
-  const badgeEl = clickedBtn ? clickedBtn.querySelector('span') : null;
+  const badgeEl = clickedBtn ? (clickedBtn.querySelector('[data-fixture-badge]') || clickedBtn.querySelector('span')) : null;
   const origBadge = badgeEl ? badgeEl.textContent : '';
   if (badgeEl) badgeEl.textContent = 'Staging…';
   setStatus('Evaluating CBIC circular and simulating portfolio blast radius…', 0);
@@ -2349,15 +2349,18 @@ function renderPolicyState() {
     };
     listEl.innerHTML = proposals.map((p) => {
       const sel = activeProp && activeProp.proposal_id === p.proposal_id;
+      const syntheticPill = p.source_type === 'fixture'
+        ? `<span class="px-1 py-0.5 rounded text-[8px] font-mono font-semibold bg-slate-100 text-slate-600 border border-slate-200 mr-1">SYNTHETIC DEMO</span>`
+        : '';
       return `
         <button onclick="selectProposal('${p.proposal_id}')" class="w-full text-left p-2 rounded-lg border transition ${sel ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-400' : 'border-slate-200 hover:bg-slate-50'}">
           <div class="flex items-start justify-between gap-2">
             <span class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(p.patch.title || p.source_label)}</span>
             <span class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${stColor[p.status] || stColor.REJECTED}">${escapeHtml(p.status)}</span>
           </div>
-          <div class="text-[10px] text-slate-500 mt-0.5 flex justify-between font-mono">
-            <span>${escapeHtml(formatProposalSource(p.source_type))}</span>
-            <span>${p.blast_radius.invoices_flipped} flip(s) · ${p.blast_radius.net_itc_delta >= 0 ? '+' : ''}${fmtINR(p.blast_radius.net_itc_delta)}</span>
+          <div class="text-[10px] text-slate-500 mt-0.5 flex justify-between items-center font-mono">
+            <span class="truncate">${syntheticPill}${escapeHtml(formatProposalSource(p.source_type))}</span>
+            <span class="shrink-0 ml-1">${p.blast_radius.invoices_flipped} flip(s) · ${p.blast_radius.net_itc_delta >= 0 ? '+' : ''}${fmtINR(p.blast_radius.net_itc_delta)}</span>
           </div>
         </button>`;
     }).join('');
@@ -2426,41 +2429,51 @@ function renderPolicyState() {
 
     const provEl = document.getElementById('policy-source-provenance');
     if (provEl) {
-      const showProv =
-        activeProp.source_type === 'live_search' ||
-        activeProp.source_type === 'manual_paste' ||
-        Boolean(activeProp.source_url) ||
-        Boolean(activeProp.fetched_at);
-      if (showProv) {
-        const verified = Boolean(activeProp.source_verified);
-        const badgeCls = verified
-          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-          : 'bg-amber-100 text-amber-900 border-amber-200';
-        const badgeLabel = verified ? 'CBIC-domain source' : 'Unverified source';
-        const parts = [
-          `<div class="flex items-center justify-between gap-2 flex-wrap">`,
-          `<span class="px-1.5 py-0.5 rounded border text-[9px] font-mono font-semibold ${badgeCls}">${escapeHtml(badgeLabel)}</span>`,
-          activeProp.fetched_at
-            ? `<span class="text-[10px] font-mono text-[#697386]">Fetched: ${escapeHtml(activeProp.fetched_at)}</span>`
-            : '',
-          `</div>`,
-        ];
-        if (activeProp.source_url && isSafeHttpUrl(activeProp.source_url)) {
-          const safeSrcUrl = activeProp.source_url.trim();
-          parts.push(
-            `<div class="truncate"><a href="${escapeHtml(safeSrcUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono text-sky-800 hover:underline">${escapeHtml(safeSrcUrl)}</a></div>`
-          );
-        }
-        if (activeProp.source_type === 'live_search') {
-          parts.push(
-            `<div class="text-[10px] font-medium text-[#B54708]">AI-summarised web content — verify against the source link before approving.</div>`
-          );
-        }
-        provEl.innerHTML = parts.join('');
+      if (activeProp.source_type === 'fixture') {
+        provEl.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-100 text-slate-700 text-[9px] font-mono font-semibold">SYNTHETIC DEMO</span>
+            <span class="text-[10px] font-mono text-[#697386] truncate">${escapeHtml(activeProp.source_label || '')}</span>
+          </div>
+          <div class="text-[10px] text-[#697386]">Demo notifications are synthetic. Use Scan Live for real CBIC content.</div>`;
         provEl.classList.remove('hidden');
       } else {
-        provEl.classList.add('hidden');
-        provEl.innerHTML = '';
+        const showProv =
+          activeProp.source_type === 'live_search' ||
+          activeProp.source_type === 'manual_paste' ||
+          Boolean(activeProp.source_url) ||
+          Boolean(activeProp.fetched_at);
+        if (showProv) {
+          const verified = Boolean(activeProp.source_verified);
+          const badgeCls = verified
+            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+            : 'bg-amber-100 text-amber-900 border-amber-200';
+          const badgeLabel = verified ? 'CBIC-domain source' : 'Unverified source';
+          const parts = [
+            `<div class="flex items-center justify-between gap-2 flex-wrap">`,
+            `<span class="px-1.5 py-0.5 rounded border text-[9px] font-mono font-semibold ${badgeCls}">${escapeHtml(badgeLabel)}</span>`,
+            activeProp.fetched_at
+              ? `<span class="text-[10px] font-mono text-[#697386]">Fetched: ${escapeHtml(activeProp.fetched_at)}</span>`
+              : '',
+            `</div>`,
+          ];
+          if (activeProp.source_url && isSafeHttpUrl(activeProp.source_url)) {
+            const safeSrcUrl = activeProp.source_url.trim();
+            parts.push(
+              `<div class="truncate"><a href="${escapeHtml(safeSrcUrl)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono text-sky-800 hover:underline">${escapeHtml(safeSrcUrl)}</a></div>`
+            );
+          }
+          if (activeProp.source_type === 'live_search') {
+            parts.push(
+              `<div class="text-[10px] font-medium text-[#B54708]">AI-summarised web content — verify against the source link before approving.</div>`
+            );
+          }
+          provEl.innerHTML = parts.join('');
+          provEl.classList.remove('hidden');
+        } else {
+          provEl.classList.add('hidden');
+          provEl.innerHTML = '';
+        }
       }
     }
 

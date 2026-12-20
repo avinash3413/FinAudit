@@ -116,16 +116,17 @@ DEMO_INVOICE_CATALOG = [
     },
 ]
 
-# Curated CBIC notification fixtures for Tab 3 (HITL Regulatory Policy Gate)
+# Curated synthetic demo notification fixtures for Tab 3 (HITL Regulatory Policy Gate)
 POLICY_FIXTURES = [
     {
         "fixture_id": "fixture_unlock_392690",
         "label": "HSN 392690 Transitional 12% Slab (+₹12,000 ITC)",
         "badge": "+₹12k ITC",
         "tone": "emerald",
-        "source_label": "CBIC Notification No. 09/2025-CT(Rate)",
+        "synthetic": True,
+        "source_label": "Synthetic Demo Notification DEMO-01/2026-CT(Rate)",
         "text": (
-            "CBIC Notification No. 09/2025-Central Tax (Rate), dated 25-09-2025: "
+            "Synthetic Demo Notification DEMO-01/2026-CT(Rate), dated 25-09-2025: "
             "In exercise of powers conferred by Section 11(1) of the CGST Act, 2017, on recommendation "
             "of the GST Council, registered manufacturers clearing moulded polymer industrial housings "
             "and cable gland enclosures falling under HSN 392690 are permitted to levy the transitional "
@@ -138,9 +139,10 @@ POLICY_FIXTURES = [
         "label": "HSN 820750 Rate Cut 18% → 5% (-₹27,000 ITC)",
         "badge": "-₹27k ITC",
         "tone": "rose",
-        "source_label": "CBIC Notification No. 14/2026-CT(Rate)",
+        "synthetic": True,
+        "source_label": "Synthetic Demo Notification DEMO-02/2026-CT(Rate)",
         "text": (
-            "CBIC Notification No. 14/2026-Central Tax (Rate), dated 15-11-2026: "
+            "Synthetic Demo Notification DEMO-02/2026-CT(Rate), dated 15-11-2026: "
             "In exercise of powers under Section 9(1) of the CGST Act, 2017, the Central Government "
             "hereby rationalizes the GST rate on interchangeable carbide solid end mills and industrial "
             "drilling/milling tools under HSN 820750 from 18% to a concessional 5% slab (2.5% CGST + "
@@ -153,9 +155,10 @@ POLICY_FIXTURES = [
         "label": "MoF Consultation Draft (Undated · Non-Binding)",
         "badge": "NON-BINDING",
         "tone": "amber",
-        "source_label": "MoF Press Briefing Note (Undated Draft)",
+        "synthetic": True,
+        "source_label": "Synthetic Demo Draft DEMO-03 (Undated · Non-Binding)",
         "text": (
-            "Ministry of Finance Press Briefing Note (Undated Consultation Draft): "
+            "Synthetic Demo Consultation Draft DEMO-03 (Undated · Non-Binding): "
             "An inter-ministerial working group is exploring a new multi-factor inverted-duty export "
             "working-capital refund formula weighted by quarterly domestic steel-scrap price indices "
             "and state industrial power tariffs; exact statutory formula and effective date will be "
