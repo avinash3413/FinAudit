@@ -64,9 +64,12 @@
           <span id="dpdp-toggle-dot" class="w-1.5 h-1.5 rounded-full bg-[#0E9F6E]"></span>
           <span id="dpdp-toggle-label">DPDP Shield: ON</span>
         </button>
-        <div id="role-switcher" class="role-switcher inline-flex" role="group" aria-label="Maker-Checker role switcher">
-          <button id="role-btn-junior" type="button" aria-pressed="false" onclick="setActorRole('junior_associate')" class="role-seg-btn">Junior Associate</button>
-          <button id="role-btn-partner" type="button" aria-pressed="true" onclick="setActorRole('partner_ca')" class="role-seg-btn role-active">Partner CA</button>
+        <div class="flex flex-col items-end">
+          <div id="role-switcher" class="role-switcher inline-flex" role="group" aria-label="Maker-Checker role switcher" title="Simulated roles (demo). Production: SSO/IAP identity, not a client header.">
+            <button id="role-btn-junior" type="button" aria-pressed="false" onclick="setActorRole('junior_associate')" class="role-seg-btn" title="Simulated roles (demo). Production: SSO/IAP identity, not a client header.">Junior Associate</button>
+            <button id="role-btn-partner" type="button" aria-pressed="true" onclick="setActorRole('partner_ca')" class="role-seg-btn role-active" title="Simulated roles (demo). Production: SSO/IAP identity, not a client header.">Partner CA</button>
+          </div>
+          <span class="text-[9px] font-mono text-[#697386] leading-none mt-0.5 whitespace-nowrap" title="Simulated roles (demo). Production: SSO/IAP identity, not a client header.">Simulated roles (demo)</span>
         </div>
         <button id="header-policy-pill" type="button" onclick="switchTab('policy')" class="px-2.5 py-1 text-[11px] font-mono font-medium whitespace-nowrap">
           Policy v1.0

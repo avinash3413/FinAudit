@@ -81,6 +81,10 @@ function syncTrustControls() {
     dpdpDot.className = `w-1.5 h-1.5 rounded-full ${state.dpdpShield ? 'bg-[#0E9F6E]' : 'bg-[#8792A2]'}`;
     dpdpLbl.textContent = state.dpdpShield ? 'DPDP Shield: ON' : 'DPDP Shield: OFF';
   }
+  const roleSwitcher = document.getElementById('role-switcher');
+  if (roleSwitcher) {
+    roleSwitcher.title = 'Simulated roles (demo). Production: SSO/IAP identity, not a client header.';
+  }
   const btnJr = document.getElementById('role-btn-junior');
   const btnPa = document.getElementById('role-btn-partner');
   const isJr = state.activeRole === 'junior_associate';

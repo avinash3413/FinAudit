@@ -46,6 +46,11 @@ flowchart TD
 - **Maker-Checker RBAC Simulation:** Header role switcher (`Junior Associate` vs `Partner CA`, enforced server-side via `X-FinAudit-Role`). Junior Associates can audit and stage circulars, while approving, rejecting, or rolling back policy versions requires `partner_ca` (`HTTP 403` otherwise).
 - **One-Click CA Audit Pack (`.zip`):** Pure-Python export containing a print-ready `audit_report.html` certificate, `deliverable.md`, and machine-readable `verification_certificate.json` with `record_sha256`, `policy_sha256`, and `prev_policy_sha256` chain validation. If an AI draft was generated under a different policy version (e.g. after rolling back `v1.1 → v1.0`), the pack flags `deliverable_stale: true` and `has_current_ai_deliverable: false` and renders a prominent `STALE POLICY WARNING` banner in both Markdown and HTML outputs.
 
+### Security Model
+- **Simulated Maker-Checker Roles (Demo Only):** The `X-FinAudit-Role` header and header role switcher (`Junior Associate` / `Partner CA`) are a **demo stand-in** for server-verified SSO / Identity-Aware Proxy (IAP) identity assertions, not real authentication. In production, replace client-supplied role headers with verified SSO/IAP claims (for example, Cloud IAP JWT headers or OIDC group assertions).
+- **Live Web Scan Hardening:** `Scan Live` filters search citations against `CBIC_ALLOWED_DOMAINS` (`cbic.gov.in`, `cbic-gst.gov.in`, configurable via `FINAUDIT_CBIC_ALLOWED_DOMAINS`) using strict hostname matching, blocks proposals with `NO_RELEVANT_SOURCE` or no allowlisted citation before invoking the parser, and wraps regulatory text inside explicit untrusted-data delimiters when calling `gemini-4-neon`.
+- **Session Isolation (Opt-In for Public Demos):** When `FINAUDIT_SESSION_ISOLATION=1` is enabled (such as on Cloud Run), each browser receives an `HttpOnly`, `SameSite=Lax` `finaudit_sid` cookie backed by an isolated SQLite file under `data/sessions/<sid>.db` with strict hex validation and best-effort 6-hour stale DB cleanup.
+
 ## Local Setup & Run
 
 ```bash

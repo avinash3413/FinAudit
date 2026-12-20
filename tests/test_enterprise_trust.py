@@ -732,3 +732,11 @@ def test_audit_pack_detects_tampered_invoice_and_reconciliation_records():
         assert "TAMPER ALERT" in html_doc
         assert "TAMPER ALERT" in md_doc
         assert "VERIFIED ✓" not in html_doc
+
+
+def test_simulated_roles_label_rendered_on_index():
+    client = _make_isolated_client()
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Simulated roles (demo). Production: SSO/IAP identity, not a client header." in r.text
+    assert "Simulated roles (demo)" in r.text
