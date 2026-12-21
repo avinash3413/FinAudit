@@ -136,6 +136,7 @@ class InvoiceAuditRecord(BaseModel):
     audit_id: str
     filename: str
     image_url: str
+    preview_url: Optional[str] = None
     is_demo: bool = True
     model_used: str = ""
     tokens_used: int = 0

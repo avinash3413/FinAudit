@@ -210,3 +210,68 @@ POLICY_FIXTURES = [
         ),
     },
 ]
+
+# Real CBIC Central Tax notifications shown alongside the synthetic demo fixtures.
+OFFICIAL_CBIC_FIXTURES = [
+    {
+        "fixture_id": "cbic_38_2023_rule_88d",
+        "label": "Notification No. 38/2023-Central Tax · Rule 88D / DRC-01C",
+        "badge": "RULE 88D",
+        "tone": "amber",
+        "synthetic": False,
+        "official": True,
+        "notification_ref": "Notification No. 38/2023-Central Tax",
+        "issued_on": "2023-08-04",
+        "source_url": "https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter9/rule88d_v1.00.html",
+        "source_label": "CBIC Notification No. 38/2023-Central Tax dated 04-08-2023",
+        "text": (
+            "Notification No. 38/2023-Central Tax, New Delhi, the 4th August, 2023. "
+            "The Central Goods and Services Tax (Second Amendment) Rules, 2023 insert Rule 88D and Form GST DRC-01C. "
+            "Where input tax credit availed in FORM GSTR-3B exceeds the input tax credit available in the "
+            "auto-generated statement FORM GSTR-2B by such amount and percentage as recommended by the Council, "
+            "the registered person is intimated in Part A of FORM GST DRC-01C and must, within seven days, "
+            "pay the excess ITC with interest under section 50 through FORM GST DRC-03 or explain the difference "
+            "in Part B of FORM GST DRC-01C. This notification addresses GSTR-3B vs GSTR-2B ITC mismatches."
+        ),
+    },
+    {
+        "fixture_id": "cbic_10_2023_einvoice_5cr",
+        "label": "Notification No. 10/2023-Central Tax · e-invoicing ₹5 Cr threshold",
+        "badge": "E-INVOICE",
+        "tone": "emerald",
+        "synthetic": False,
+        "official": True,
+        "notification_ref": "Notification No. 10/2023-Central Tax",
+        "issued_on": "2023-05-10",
+        "source_url": "https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/notifications/notfns-2023/central-tax/notfctn-10-2023-central-tax-english.html",
+        "source_label": "CBIC Notification No. 10/2023-Central Tax dated 10-05-2023",
+        "text": (
+            "Notification No. 10/2023-Central Tax, New Delhi, the 10th May, 2023. "
+            "In exercise of the powers conferred by sub-rule (4) of rule 48 of the CGST Rules, 2017, "
+            "Notification No. 13/2020-Central Tax dated 21st March, 2020 is amended so that, with effect from "
+            "1st August, 2023, the words 'ten crore rupees' are substituted with 'five crore rupees'. "
+            "Registered persons whose aggregate turnover exceeds five crore rupees must prepare e-invoices "
+            "and report them to the Invoice Registration Portal."
+        ),
+    },
+    {
+        "fixture_id": "cbic_13_2020_einvoice_rule48",
+        "label": "Notification No. 13/2020-Central Tax · Rule 48(4) e-invoicing",
+        "badge": "RULE 48(4)",
+        "tone": "emerald",
+        "synthetic": False,
+        "official": True,
+        "notification_ref": "Notification No. 13/2020-Central Tax",
+        "issued_on": "2020-03-21",
+        "source_url": "https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/notifications/notfns-2020/central-tax/notfctn-13-2020-central-tax-english.html",
+        "source_label": "CBIC Notification No. 13/2020-Central Tax dated 21-03-2020",
+        "text": (
+            "Notification No. 13/2020-Central Tax, New Delhi, the 21st March, 2020. "
+            "In exercise of the powers conferred by sub-rule (4) of rule 48 of the CGST Rules, 2017, "
+            "the Government notifies the registered person whose aggregate turnover in a financial year "
+            "exceeds the notified threshold as a class of registered person who shall prepare an invoice "
+            "and other prescribed documents in terms of sub-rule (4) of rule 48, including reporting the "
+            "invoice details to the Invoice Registration Portal and obtaining an Invoice Reference Number."
+        ),
+    },
+]

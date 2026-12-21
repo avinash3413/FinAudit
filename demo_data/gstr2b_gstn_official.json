@@ -1,0 +1,48 @@
+{
+  "data": {
+    "gstin": "27AAACC1206D1ZG",
+    "rtnprd": "112026",
+    "docdata": {
+      "b2b": [
+        {
+          "ctin": "29AAPFU0939F1ZR",
+          "trdnm": "Vanguard Compute Systems Pvt Ltd",
+          "inv": [
+            {
+              "inum": "INV/26-27/101",
+              "idt": "12-11-2026",
+              "val": 236000.0,
+              "txval": 200000.0,
+              "igst": 36000.0,
+              "cgst": 0.0,
+              "sgst": 0.0
+            }
+          ]
+        },
+        {
+          "ctin": "27AABCS1429B1ZU",
+          "trdnm": "MechTech Industrial Tooling Pvt Ltd",
+          "inv": [
+            {
+              "inum": "MT-2026-0204",
+              "idt": "18-11-2026",
+              "val": 177000.0,
+              "itms": [
+                {
+                  "num": 1,
+                  "itm_det": {
+                    "txval": 150000.0,
+                    "rt": 18.0,
+                    "iamt": 0.0,
+                    "camt": 13500.0,
+                    "samt": 13500.0
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

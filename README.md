@@ -37,8 +37,8 @@ flowchart TD
 
 ### 3-Tab Audit Workbench
 1. **Invoice Audit:** Queue of 6 curated sample invoices plus custom PNG/JPG/WEBP/PDF uploads. Interactive bounding-box overlay linked to deterministic check cards, non-persisted bitemporal date preview (`2025-09-15` vs `2026-11-10`), and streaming Resolution Agent drafts.
-2. **GSTR-2B Reconciliation:** 4-bucket Purchase Register vs GSTR-2B matcher (`Exact`, `Normalized`, `Missing in 2B`, `Compliance / Sec 17(5)`) with RCM Table 4(A)(3) exclusion, custom CSV/JSON upload persistence, Tab 1 invoice sync (`Quarantined from PR` for `BLOCK` documents), Reset to Sample Dataset, and live Form GST DRC-01C Part B drafting. Rule 88D / DRC-01C tracks GSTR-3B vs GSTR-2B ITC mismatches; missed RCM Rule 47A clocks are a separate Tab 1 finding.
-3. **Policy Gate (HITL):** Ingest synthetic demo notification fixtures (`DEMO-01/2026-CT(Rate)`, `DEMO-02/2026-CT(Rate)`, `DEMO-03`), live CBIC web discoveries (`Scan Live`), or pasted notification text. `gemini-decision-2` blocks non-binding rumours or undated drafts; approved proposals create SHA-256 hash-chained immutable policy versions (`v1.0 → v1.1`) with pre-approval rupee blast-radius simulation and 1-click rollback. When demo invoices have not been audited yet, blast-radius evaluation falls back to `demo_data/ground_truth.json` and the UI labels that run as **Baseline demo fixture** (or **Mixed: live audits + baseline demo fixture**).
+2. **GSTR-2B Reconciliation:** 4-bucket Purchase Register vs GSTR-2B matcher (`Exact`, `Normalized`, `Missing in 2B`, `Compliance / Sec 17(5)`) with RCM Table 4(A)(3) exclusion, custom CSV/JSON upload persistence, Tab 1 invoice sync (`Quarantined from PR` for `BLOCK` documents), Reset to Sample Dataset, and live Form GST DRC-01C Part B drafting. Custom GSTR-2B uploads accept both the simplified FinAudit JSON and the official GSTN portal schema (`data.docdata.b2b` with `ctin` / `inv` / `inum` / `idt`). Rule 88D / DRC-01C tracks GSTR-3B vs GSTR-2B ITC mismatches; missed RCM Rule 47A clocks are a separate Tab 1 finding. Uploaded PDFs are rasterized to a page-1 PNG preview so the 2D bounding-box overlay stays available.
+3. **Policy Gate (HITL):** Ingest official CBIC Central Tax notifications (`Notification No. 38/2023-Central Tax` introducing Rule 88D / Form GST DRC-01C, `Notification No. 10/2023-Central Tax` setting the ₹5 crore e-invoicing threshold, and `Notification No. 13/2020-Central Tax` for Rule 48(4) e-invoicing), synthetic demo notification fixtures (`DEMO-01/2026-CT(Rate)`, `DEMO-02/2026-CT(Rate)`, `DEMO-03`), live CBIC web discoveries (`Scan Live`), or pasted notification text. `gemini-decision-2` blocks non-binding rumours or undated drafts; approved proposals create SHA-256 hash-chained immutable policy versions (`v1.0 → v1.1`) with pre-approval rupee blast-radius simulation and 1-click rollback. When demo invoices have not been audited yet, blast-radius evaluation falls back to `demo_data/ground_truth.json` and the UI labels that run as **Baseline demo fixture** (or **Mixed: live audits + baseline demo fixture**).
 
 ### Enterprise Trust & Governance
 - **DPDP PII Shield:** During **Investigation Agent** runs (`gemini-4-neon`) and manual policy-text pasting, extracted PAN, sole-proprietor GSTIN PAN segments, phone numbers, emails, UPI VPAs, and bank account / IFSC fields are masked in server memory before leaving the host and re-hydrated locally in the streamed deliverable. Every trace includes an expandable *Inspect Redacted Payload* proof. *(Stateless Tier 2 `gemini-helium` OCR passes `store=False` to opt out of server-side interaction retention while inspecting raw invoice pixels to read fields and checksums verbatim.)*
@@ -102,7 +102,7 @@ Start locally:
 | **Tier 0 Crypto Fast-Path (`01_einvoice_valid_qr.png`)** | OpenCV multi-pass QR decode + PyJWT RS256 against the local demo RSA-2048 IRP keypair | **`43 ms`** backend / **`74 ms`** UI click · **`0` LLM tokens** · `₹36,000` IGST verified locally |
 | **PR vs GSTR-2B Reconciliation** | 12 Purchase Register rows vs 11 GSTR-2B rows (`B1=4`, `B2=3`, `B3=3`, `B4=4`, `RCM Excl=1`) | Gap **`₹2,06,999.25`** (**`+121.48%`**) · Rule 88D / DRC-01C GSTR-3B vs GSTR-2B ITC mismatch · `₹20,040` Sec 17(5) isolated |
 | **Policy Gate Short-Circuit (`gemini-decision-2`)** | Non-binding / undated draft (`v1beta` Decisions API) | **`276 ms`** API / **`≤ 683 ms`** UI (`291` Decision-2 tok, **`0`** Neon parse tok) |
-| **Unit, API, Policy & Security Suite (`pytest`)** | Deterministic math/GSTIN, FastAPI routes, HITL policy lifecycle, redirect resolver, RBAC, DPDP & audit-pack integrity, adversarial injection, zero-false-positive clean invoices, and statutory edge cases | See Verification Scorecard below |
+| **Unit, API, Policy & Security Suite (`pytest`)** | Deterministic math/GSTIN, FastAPI routes, HITL policy lifecycle, PDF PNG preview, official CBIC fixtures, GSTN GSTR-2B JSON, RBAC, DPDP, adversarial injection, and statutory edge cases | See Verification Scorecard below |
 
 ### Verification Scorecard
 
@@ -114,11 +114,13 @@ Reproduce offline (no Gemini network calls required):
 
 | Scorecard item | Evidence | Result |
 | --- | --- | --- |
-| Full offline suite | `.venv/bin/python -m pytest` | **75 passed** (`57` original + `18` new scorecard tests) |
+| Full offline suite | `.venv/bin/python -m pytest` | **89 passed** |
 | Demo trap recall | Curated invoices `03`/`04`/`05`/`06` still BLOCK or WARN_BLOCK with ground-truth codes | **4/4 recalled** |
 | Clean-invoice false positives | Genuine GST invoices across 0/5/12/18/40% slabs and states `07/24/27/29/33` | **0 false flags** |
 | Prompt-injection resistance | Injection text in invoice fields cannot override Mod-36 GSTIN, Decimal math, DPDP masking, or the calibrated policy gate | **held** |
 | Statutory edge cases | Mod-36 GSTIN, GST 2.0 cutoff `2025-09-22`, Rule 47A 30-day RCM clock, Rule 88D DRC-01C (>20% or >₹25 lakh GSTR-3B/PR vs GSTR-2B ITC) | **covered** |
+| PDF preview + bbox overlay | Uploaded PDFs render page 1 to PNG; Tab 1 uses `<img>` + 2D overlay, with a link to the original PDF | **covered** |
+| Official CBIC + GSTN schema | Real CBIC notifications `38/2023-CT`, `10/2023-CT`, `13/2020-CT`; official GSTN `data.docdata.b2b` GSTR-2B JSON | **covered** |
 
 ### Reproducing Sample Demo Data
 

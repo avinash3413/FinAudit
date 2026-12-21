@@ -246,27 +246,49 @@ def _enrich_from_companion_json(filename: Optional[str], irn: str) -> Optional[d
     return None
 
 
+PDF_PREVIEW_MAX_SIDE = 1600
+
+
+def render_pdf_page1_png(pdf_bytes: bytes, max_side: int = PDF_PREVIEW_MAX_SIDE) -> Optional[bytes]:
+    """Render page 1 of a PDF to PNG bytes for the 2D bounding-box overlay. Returns None on failure."""
+    if not pdf_bytes or pdf_bytes[:4] != b"%PDF":
+        return None
+    try:
+        import io
+
+        import pypdfium2 as pdfium  # type: ignore
+
+        pdf = pdfium.PdfDocument(pdf_bytes)
+        try:
+            if len(pdf) == 0:
+                return None
+            page = pdf[0]
+            width, height = page.get_size()
+            longest = max(float(width), float(height), 1.0)
+            scale = min(2.0, float(max_side) / longest)
+            bitmap = page.render(scale=max(scale, 0.5))
+            pil_img = bitmap.to_pil().convert("RGB")
+            if max(pil_img.size) > max_side:
+                pil_img.thumbnail((max_side, max_side))
+            buf = io.BytesIO()
+            pil_img.save(buf, format="PNG", optimize=True)
+            return buf.getvalue()
+        finally:
+            close_fn = getattr(pdf, "close", None)
+            if callable(close_fn):
+                close_fn()
+    except Exception:
+        return None
+
+
 def _decode_first_page_image(image_bytes: bytes) -> Optional[np.ndarray]:
     """Decode raster image bytes or render Page 1 of a PDF via pypdfium2 into BGR ndarray."""
     if image_bytes[:4] == b"%PDF":
-        try:
-            import pypdfium2 as pdfium  # type: ignore
-
-            pdf = pdfium.PdfDocument(image_bytes)
-            try:
-                if len(pdf) == 0:
-                    return None
-                page = pdf[0]
-                bitmap = page.render(scale=2.0)
-                pil_img = bitmap.to_pil().convert("RGB")
-                rgb = np.asarray(pil_img)
-                return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-            finally:
-                close_fn = getattr(pdf, "close", None)
-                if callable(close_fn):
-                    close_fn()
-        except Exception:
+        png = render_pdf_page1_png(image_bytes)
+        if not png:
             return None
+        arr = np.frombuffer(png, dtype=np.uint8)
+        return cv2.imdecode(arr, cv2.IMREAD_COLOR)
     arr = np.frombuffer(image_bytes, dtype=np.uint8)
     return cv2.imdecode(arr, cv2.IMREAD_COLOR)
 
