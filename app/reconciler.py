@@ -144,6 +144,95 @@ def _load_pr_rows(csv_text: str) -> list[dict[str, Any]]:
     return [dict(r) for r in reader if any(str(v or "").strip() for v in r.values())]
 
 
+def _normalize_gstn_invoice_date(raw: Any) -> str:
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    for fmt in ("%d-%m-%Y", "%d/%m/%Y", "%Y-%m-%d", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(s[:10], fmt).date().isoformat()
+        except ValueError:
+            continue
+    return s
+
+
+def _gstn_invoice_tax_heads(inv: dict[str, Any]) -> tuple[float, float, float, float]:
+    txval = inv.get("txval")
+    igst = inv.get("igst", inv.get("iamt"))
+    cgst = inv.get("cgst", inv.get("camt"))
+    sgst = inv.get("sgst", inv.get("samt"))
+    items = inv.get("itms")
+    if (txval in (None, "") or (igst in (None, "") and cgst in (None, "") and sgst in (None, ""))) and isinstance(items, list):
+        tx_sum = Decimal("0.00")
+        i_sum = Decimal("0.00")
+        c_sum = Decimal("0.00")
+        s_sum = Decimal("0.00")
+        for item in items:
+            det = item.get("itm_det") if isinstance(item, dict) else None
+            if not isinstance(det, dict):
+                continue
+            tx_sum += _dec(det.get("txval"))
+            i_sum += _dec(det.get("iamt", det.get("igst")))
+            c_sum += _dec(det.get("camt", det.get("cgst")))
+            s_sum += _dec(det.get("samt", det.get("sgst")))
+        txval = float(tx_sum) if txval in (None, "") else txval
+        igst = float(i_sum) if igst in (None, "") else igst
+        cgst = float(c_sum) if cgst in (None, "") else cgst
+        sgst = float(s_sum) if sgst in (None, "") else sgst
+    return float(_dec(txval)), float(_dec(cgst)), float(_dec(sgst)), float(_dec(igst))
+
+
+def normalize_gstr2b_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Accept simplified FinAudit GSTR-2B JSON or official GSTN `data.docdata.b2b` portal JSON."""
+    if not isinstance(payload, dict):
+        raise ValueError("GSTR-2B JSON must be a JSON object.")
+    if isinstance(payload.get("records"), list):
+        return payload
+
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    docdata = data.get("docdata") if isinstance(data, dict) else None
+    if not isinstance(docdata, dict) or not isinstance(docdata.get("b2b"), list):
+        raise ValueError(
+            "GSTR-2B JSON must contain a simplified 'records' list or official GSTN data.docdata.b2b invoices."
+        )
+
+    records: list[dict[str, Any]] = []
+    for supplier in docdata.get("b2b") or []:
+        if not isinstance(supplier, dict):
+            continue
+        ctin = str(supplier.get("ctin") or "").strip().upper()
+        trade_name = str(supplier.get("trdnm") or supplier.get("trade_name") or "").strip()
+        for inv in supplier.get("inv") or []:
+            if not isinstance(inv, dict):
+                continue
+            txval, cgst, sgst, igst = _gstn_invoice_tax_heads(inv)
+            itc_flag = str(inv.get("itcavl") or inv.get("itc_available") or "Y").strip().upper()
+            records.append(
+                {
+                    "supplier_gstin": ctin,
+                    "supplier_name": trade_name,
+                    "doc_type": str(inv.get("typ") or inv.get("doc_type") or "INV").strip().upper() or "INV",
+                    "invoice_no": str(inv.get("inum") or inv.get("invoice_no") or "").strip(),
+                    "invoice_date": _normalize_gstn_invoice_date(inv.get("idt") or inv.get("invoice_date")),
+                    "taxable_value": txval,
+                    "cgst": cgst,
+                    "sgst": sgst,
+                    "igst": igst,
+                    "total_value": float(_dec(inv.get("val", inv.get("total_value")))),
+                    "hsn_code": str(inv.get("hsn_code") or "").strip(),
+                    "itc_available": itc_flag not in {"N", "NO", "FALSE", "0"},
+                    "ims_status": str(inv.get("ims_status") or "").strip(),
+                    "ims_pending_periods": inv.get("ims_pending_periods") or 0,
+                }
+            )
+    return {
+        "gstin": str((data or {}).get("gstin") or payload.get("gstin") or "").strip(),
+        "return_period": str((data or {}).get("rtnprd") or payload.get("return_period") or "").strip(),
+        "records": records,
+        "schema": "gstn_official",
+    }
+
+
 def reconcile_datasets(
     pr_csv_text: str,
     gstr2b_json_text: str,
@@ -158,9 +247,7 @@ def reconcile_datasets(
     drc_amt_threshold = _dec(pol.drc01c.variance_amount)
 
     pr_raw = _load_pr_rows(pr_csv_text)
-    g2b_payload = json.loads(gstr2b_json_text.lstrip("\ufeff"))
-    if not isinstance(g2b_payload, dict):
-        raise ValueError("GSTR-2B JSON must be a JSON object containing a 'records' list.")
+    g2b_payload = normalize_gstr2b_payload(json.loads(gstr2b_json_text.lstrip("\ufeff")))
     raw_records = g2b_payload.get("records", [])
     if not isinstance(raw_records, list):
         raise ValueError("GSTR-2B JSON 'records' field must be a list.")

@@ -44,6 +44,14 @@ GSTIN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 GSTIN_REGEX = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 TWO_PLACES = Decimal("0.01")
 
+# Local sandbox signing key — never presented as the official NIC-IRP production certificate.
+DEMO_IRP_KEY_SOURCE = "local_demo_rsa2048_irp_keypair"
+DEMO_IRP_KEY_LABEL = "Local demo RSA-2048 IRP keypair"
+DEMO_IRP_KEY_NOTE = (
+    "Verified with the local demo RSA-2048 IRP keypair. "
+    "Production swaps in the official NIC-IRP public key."
+)
+
 
 def _dec(val: Any) -> Decimal:
     """Safely convert numeric/string values to Decimal."""
@@ -119,7 +127,7 @@ def is_gstin_structurally_valid(gstin: str) -> bool:
 
 def _load_public_key_bytes() -> bytes:
     if not PUBLIC_KEY_PATH.exists():
-        raise FileNotFoundError(f"IRP public key not found at {PUBLIC_KEY_PATH}")
+        raise FileNotFoundError(f"Local demo RSA-2048 IRP public key not found at {PUBLIC_KEY_PATH}")
     return PUBLIC_KEY_PATH.read_bytes()
 
 
@@ -238,27 +246,49 @@ def _enrich_from_companion_json(filename: Optional[str], irn: str) -> Optional[d
     return None
 
 
+PDF_PREVIEW_MAX_SIDE = 1600
+
+
+def render_pdf_page1_png(pdf_bytes: bytes, max_side: int = PDF_PREVIEW_MAX_SIDE) -> Optional[bytes]:
+    """Render page 1 of a PDF to PNG bytes for the 2D bounding-box overlay. Returns None on failure."""
+    if not pdf_bytes or pdf_bytes[:4] != b"%PDF":
+        return None
+    try:
+        import io
+
+        import pypdfium2 as pdfium  # type: ignore
+
+        pdf = pdfium.PdfDocument(pdf_bytes)
+        try:
+            if len(pdf) == 0:
+                return None
+            page = pdf[0]
+            width, height = page.get_size()
+            longest = max(float(width), float(height), 1.0)
+            scale = min(2.0, float(max_side) / longest)
+            bitmap = page.render(scale=max(scale, 0.5))
+            pil_img = bitmap.to_pil().convert("RGB")
+            if max(pil_img.size) > max_side:
+                pil_img.thumbnail((max_side, max_side))
+            buf = io.BytesIO()
+            pil_img.save(buf, format="PNG", optimize=True)
+            return buf.getvalue()
+        finally:
+            close_fn = getattr(pdf, "close", None)
+            if callable(close_fn):
+                close_fn()
+    except Exception:
+        return None
+
+
 def _decode_first_page_image(image_bytes: bytes) -> Optional[np.ndarray]:
     """Decode raster image bytes or render Page 1 of a PDF via pypdfium2 into BGR ndarray."""
     if image_bytes[:4] == b"%PDF":
-        try:
-            import pypdfium2 as pdfium  # type: ignore
-
-            pdf = pdfium.PdfDocument(image_bytes)
-            try:
-                if len(pdf) == 0:
-                    return None
-                page = pdf[0]
-                bitmap = page.render(scale=2.0)
-                pil_img = bitmap.to_pil().convert("RGB")
-                rgb = np.asarray(pil_img)
-                return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-            finally:
-                close_fn = getattr(pdf, "close", None)
-                if callable(close_fn):
-                    close_fn()
-        except Exception:
+        png = render_pdf_page1_png(image_bytes)
+        if not png:
             return None
+        arr = np.frombuffer(png, dtype=np.uint8)
+        return cv2.imdecode(arr, cv2.IMREAD_COLOR)
     arr = np.frombuffer(image_bytes, dtype=np.uint8)
     return cv2.imdecode(arr, cv2.IMREAD_COLOR)
 
@@ -469,6 +499,9 @@ def try_tier0_qr_verification(
         "jwt_claims": claims,
         "jwt_sha256": hashlib.sha256(qr_text.encode("utf-8")).hexdigest()[:16],
         "qr_box_2d": qr_box,
+        "key_source": DEMO_IRP_KEY_SOURCE,
+        "key_label": DEMO_IRP_KEY_LABEL,
+        "key_note": DEMO_IRP_KEY_NOTE,
     }
     return True, extraction, qr_meta
 
@@ -706,7 +739,11 @@ def verify_invoice(
                 check_id="qr_rs256",
                 title="IRP e-Invoice QR (RS256 Signature)",
                 status="PASS",
-                summary=f"Cryptographically verified against NIC-IRP public key (IRN {str(qr_metadata.get('irn', ''))[:12]}…).",
+                summary=(
+                    f"Cryptographically verified against the local demo RSA-2048 IRP keypair "
+                    f"(IRN {str(qr_metadata.get('irn', ''))[:12]}…). "
+                    f"Production swaps in the official NIC-IRP public key."
+                ),
                 details={
                     "algorithm": qr_metadata.get("algorithm", "RS256"),
                     "issuer": qr_metadata.get("issuer"),
@@ -714,6 +751,9 @@ def verify_invoice(
                     "irn_format_valid": qr_metadata.get("irn_format_valid"),
                     "jwt_sha256": qr_metadata.get("jwt_sha256"),
                     "llm_tokens_used": 0,
+                    "key_source": qr_metadata.get("key_source", DEMO_IRP_KEY_SOURCE),
+                    "key_label": qr_metadata.get("key_label", DEMO_IRP_KEY_LABEL),
+                    "key_note": qr_metadata.get("key_note", DEMO_IRP_KEY_NOTE),
                 },
                 linked_field="signed_qr",
             )

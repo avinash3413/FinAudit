@@ -34,7 +34,12 @@ from app.config import (
 from app.gemini_extractor import _get_retryable_reason
 from app.models import AgentResolution
 from app.privacy import DPDPShield
-from app.reconciler import get_active_recon_inputs, normalize_invoice_no, reconcile_active_dataset
+from app.reconciler import (
+    get_active_recon_inputs,
+    normalize_gstr2b_payload,
+    normalize_invoice_no,
+    reconcile_active_dataset,
+)
 from app.verifier import evaluate_bitemporal_slab
 
 # Synthetic vendor contact & remittance metadata (masked in-memory by DPDPShield before leaving the server).
@@ -254,7 +259,7 @@ def _execute_local_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             norm_q = normalize_invoice_no(inv_q)
             gstin_q = str(args.get("supplier_gstin", "")).strip().upper()
             source_mode, _, g2b_text, _, g2b_fn = get_active_recon_inputs()
-            payload = json.loads(g2b_text.lstrip("\ufeff"))
+            payload = normalize_gstr2b_payload(json.loads(g2b_text.lstrip("\ufeff")))
             matches = []
             for rec in payload.get("records", []):
                 r_inv = str(rec.get("invoice_no", "")).strip().upper()

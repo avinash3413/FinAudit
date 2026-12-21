@@ -136,6 +136,7 @@ class InvoiceAuditRecord(BaseModel):
     audit_id: str
     filename: str
     image_url: str
+    preview_url: Optional[str] = None
     is_demo: bool = True
     model_used: str = ""
     tokens_used: int = 0
@@ -316,6 +317,14 @@ class InvoiceBlastDiff(BaseModel):
 class BlastRadiusReport(BaseModel):
     base_policy_version: str
     source_mode: Literal["audited_and_ground_truth", "audited_only"] = "audited_and_ground_truth"
+    evaluation_provenance: Literal[
+        "live_audited",
+        "baseline_demo_fixture",
+        "mixed_live_and_baseline",
+    ] = "baseline_demo_fixture"
+    evaluation_provenance_label: str = "Baseline demo fixture"
+    live_audited_filenames: list[str] = Field(default_factory=list)
+    baseline_fallback_filenames: list[str] = Field(default_factory=list)
     invoices_evaluated: int
     invoices_flipped: int
     net_itc_delta: float

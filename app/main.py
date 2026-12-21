@@ -35,6 +35,8 @@ from app.config import (
     GEMINI_API_KEY,
     GEMINI_DECISION_MODEL,
     GEMINI_EXTRACTION_MODEL,
+    DEMO_DATA_DIR,
+    OFFICIAL_CBIC_FIXTURES,
     POLICY_FIXTURES,
     ROOT_DIR,
     UPLOAD_DIR,
@@ -47,16 +49,17 @@ from app.models import InvoiceAuditRecord, PolicyPatch
 from app.privacy import DPDPShield
 from app import audit_pack, policy_engine
 from app.reconciler import (
+    normalize_gstr2b_payload,
     reconcile_active_dataset,
     reconcile_datasets,
     reconcile_demo,
     sync_audited_invoices_into_reconciliation,
 )
-from app.verifier import try_tier0_qr_verification, verify_invoice
+from app.verifier import render_pdf_page1_png, try_tier0_qr_verification, verify_invoice
 
 SESSION_COOKIE_NAME = "finaudit_sid"
 SESSION_ID_RE = re.compile(r"^[0-9a-f]{32}$")
-_STATIC_PREFIXES = ("/static/", "/demo-images/", "/uploads/")
+_STATIC_PREFIXES = ("/static/", "/demo-images/", "/uploads/", "/demo-data/")
 _CLEANUP_INTERVAL_SECONDS = 1800
 _last_session_cleanup_mono = 0.0
 
@@ -331,6 +334,7 @@ def _build_policy_state() -> dict[str, Any]:
         "versions": [v.model_dump() for v in db.list_policy_versions()],
         "proposals": [p.model_dump() for p in db.list_policy_proposals()],
         "fixtures": POLICY_FIXTURES,
+        "official_fixtures": OFFICIAL_CBIC_FIXTURES,
         "decision_model": GEMINI_DECISION_MODEL,
     }
 
@@ -352,6 +356,19 @@ def _require_partner_ca(request: Request) -> str:
             detail="Maker-Checker Violation: Partner CA sign-off required",
         )
     return role
+
+
+def _preview_url_for_upload(filename: str, image_url: str, image_bytes: bytes) -> Optional[str]:
+    """Persist a page-1 PNG preview for uploaded PDFs so Tab 1 can overlay 2D boxes on an <img>."""
+    if not str(filename).lower().endswith(".pdf") and image_bytes[:4] != b"%PDF":
+        return image_url
+    png = render_pdf_page1_png(image_bytes)
+    if not png:
+        return None
+    preview_name = f"{Path(filename).stem}.preview.png"
+    preview_path = UPLOAD_DIR / preview_name
+    preview_path.write_bytes(png)
+    return f"/uploads/{preview_name}"
 
 
 def _audit_image_bytes(
@@ -381,6 +398,7 @@ def _audit_image_bytes(
             audit_id=f"aud_{uuid.uuid4().hex[:10]}",
             filename=filename,
             image_url=image_url,
+            preview_url=_preview_url_for_upload(filename, image_url, image_bytes),
             is_demo=is_demo,
             model_used="Tier 0 Crypto (OpenCV + RS256)",
             tokens_used=0,
@@ -418,6 +436,7 @@ def _audit_image_bytes(
         audit_id=f"aud_{uuid.uuid4().hex[:10]}",
         filename=filename,
         image_url=image_url,
+        preview_url=_preview_url_for_upload(filename, image_url, image_bytes),
         is_demo=is_demo,
         model_used=model_used,
         tokens_used=tokens_used,
@@ -474,6 +493,7 @@ def index(request: Request) -> HTMLResponse:
             "demo_mode": is_demo_mode_enabled(),
             "catalog": DEMO_INVOICE_CATALOG,
             "policy_fixtures": POLICY_FIXTURES,
+            "official_cbic_fixtures": OFFICIAL_CBIC_FIXTURES,
             "audits_json": _safe_json_for_script(json.dumps([a.model_dump() for a in audits])),
             "audit_by_file_json": _safe_json_for_script(json.dumps(audit_by_file)),
             "recon_json": _safe_json_for_script(recon.model_dump_json()) if recon else "null",
@@ -563,6 +583,45 @@ def api_get_invoice(audit_id: str) -> dict[str, Any]:
         **rec.model_dump(),
         "resolutions": [r.model_dump() for r in db.get_resolutions_for_target("invoice", audit_id)],
     }
+
+
+@app.get("/api/invoices/{audit_id}/preview")
+def api_invoice_preview(audit_id: str) -> Response:
+    rec = db.get_audit(audit_id)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Audit record not found.")
+    preview_url = rec.preview_url or ""
+    if preview_url.startswith("/uploads/"):
+        preview_path = UPLOAD_DIR / Path(preview_url).name
+        if preview_path.is_file():
+            return Response(content=preview_path.read_bytes(), media_type="image/png")
+    source_url = rec.image_url or ""
+    source_path: Optional[Path] = None
+    if source_url.startswith("/uploads/"):
+        source_path = UPLOAD_DIR / Path(source_url).name
+    elif source_url.startswith("/demo-images/"):
+        source_path = DEMO_INVOICES_DIR / Path(source_url).name
+    if source_path is None or not source_path.is_file():
+        raise HTTPException(status_code=404, detail="Invoice preview source not found.")
+    raw = source_path.read_bytes()
+    if raw[:4] == b"%PDF":
+        png = render_pdf_page1_png(raw)
+        if not png:
+            raise HTTPException(status_code=422, detail="Could not render PDF page preview.")
+        return Response(content=png, media_type="image/png")
+    suffix = source_path.suffix.lower()
+    media = "image/jpeg" if suffix in {".jpg", ".jpeg"} else "image/webp" if suffix == ".webp" else "image/png"
+    return Response(content=raw, media_type=media)
+
+
+@app.get("/demo-data/{filename}")
+def api_demo_data_file(filename: str) -> Response:
+    if filename != "gstr2b_gstn_official.json":
+        raise HTTPException(status_code=404, detail="Demo data file not found.")
+    path = DEMO_DATA_DIR / filename
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Demo data file not found.")
+    return Response(content=path.read_bytes(), media_type="application/json")
 
 
 @app.get("/api/invoices/{audit_id}/audit-pack")
@@ -790,7 +849,11 @@ async def api_reconcile_upload(
         raise HTTPException(status_code=400, detail="Invalid GSTR-2B JSON file.") from exc
     if not isinstance(g2b_obj, dict):
         raise HTTPException(status_code=400, detail="GSTR-2B JSON must be a top-level JSON object.")
-    records = g2b_obj.get("records", [])
+    try:
+        normalized_g2b = normalize_gstr2b_payload(g2b_obj)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    records = normalized_g2b.get("records", [])
     if not isinstance(records, list):
         raise HTTPException(status_code=400, detail="GSTR-2B JSON 'records' field must be a list.")
     if len(records) > MAX_RECON_ROWS:
@@ -953,7 +1016,14 @@ async def api_policy_ingest(body: PolicyIngestRequest) -> dict[str, Any]:
     source_label = body.source_label
     source_type = body.source_type
     if body.fixture_id:
-        fx = next((f for f in POLICY_FIXTURES if f["fixture_id"] == body.fixture_id), None)
+        fx = next(
+            (
+                f
+                for f in [*POLICY_FIXTURES, *OFFICIAL_CBIC_FIXTURES]
+                if f["fixture_id"] == body.fixture_id
+            ),
+            None,
+        )
         if not fx:
             raise HTTPException(status_code=404, detail=f"Fixture not found: {body.fixture_id}")
         text = fx["text"]

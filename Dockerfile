@@ -6,7 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FINAUDIT_UPLOAD_DIR=/app/data/uploads \
     PORT=8080
 
-# Minimal OS libraries required by opencv-python-headless on Debian slim
+# Minimal OS libraries required by opencv-python-headless on Debian slim.
+# PDF page-1 PNG previews use pypdfium2 wheels; no poppler/pdf2image system packages are required.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libxcb1 \

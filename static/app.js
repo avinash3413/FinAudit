@@ -387,25 +387,26 @@ function showOptimisticDocPreview(url, title, label, isPdf = false) {
   const titleEl = document.getElementById('invoice-title');
   if (titleEl) titleEl.textContent = title || 'Auditing invoice…';
   const img = document.getElementById('invoice-img');
-  const pdfFrame = document.getElementById('invoice-pdf');
+  const pdfLink = document.getElementById('invoice-pdf-link');
   const overlay = document.getElementById('bbox-overlay');
   const legend = document.getElementById('bbox-legend');
   const docStage = document.getElementById('doc-stage');
   const scanOverlay = document.getElementById('doc-scanning-overlay');
   const scanLbl = document.getElementById('doc-scan-label');
-  if (docStage) docStage.classList.toggle('is-pdf', isPdf);
+  if (docStage) docStage.classList.remove('is-pdf');
   if (overlay) {
     overlay.innerHTML = '';
-    overlay.classList.toggle('hidden', isPdf);
+    overlay.classList.remove('hidden');
   }
   if (legend) legend.innerHTML = '<span class="text-[11px] text-[#697386]">Scanning document &amp; running deterministic checks…</span>';
+  if (pdfLink) {
+    pdfLink.classList.add('hidden');
+    pdfLink.removeAttribute('href');
+  }
   if (isPdf) {
     img.classList.add('hidden');
-    pdfFrame.classList.remove('hidden');
-    pdfFrame.src = url;
+    img.removeAttribute('src');
   } else {
-    pdfFrame.classList.add('hidden');
-    pdfFrame.src = '';
     img.classList.remove('hidden');
     img.src = url;
   }
@@ -631,13 +632,16 @@ function restoreDocInspectorAfterError(prevAudit, prevPreview) {
   const emptyEl = document.getElementById('inspector-empty');
   const contentEl = document.getElementById('inspector-content');
   const img = document.getElementById('invoice-img');
-  const pdfFrame = document.getElementById('invoice-pdf');
+  const pdfLink = document.getElementById('invoice-pdf-link');
   const overlay = document.getElementById('bbox-overlay');
   const legend = document.getElementById('bbox-legend');
   if (emptyEl) emptyEl.classList.remove('hidden');
   if (contentEl) contentEl.classList.add('hidden');
   if (img) img.src = '';
-  if (pdfFrame) pdfFrame.src = '';
+  if (pdfLink) {
+    pdfLink.classList.add('hidden');
+    pdfLink.removeAttribute('href');
+  }
   if (overlay) overlay.innerHTML = '';
   if (legend) legend.innerHTML = '';
 }
@@ -1059,26 +1063,25 @@ function renderInvoiceAudit(audit, opts = {}) {
   const displayFilename = audit.is_demo ? audit.filename : cleanUploadDisplayName(audit.filename);
   document.getElementById('invoice-title').textContent = ex.invoice_no ? `${displayFilename} · ${ex.invoice_no}` : displayFilename;
   const img = document.getElementById('invoice-img');
-  const pdfFrame = document.getElementById('invoice-pdf');
+  const pdfLink = document.getElementById('invoice-pdf-link');
   const overlay = document.getElementById('bbox-overlay');
   const legend = document.getElementById('bbox-legend');
   const docStage = document.getElementById('doc-stage');
   const isPdf = String(audit.image_url || '').toLowerCase().endsWith('.pdf');
-  if (docStage) docStage.classList.toggle('is-pdf', isPdf);
-  if (isPdf) {
-    img.classList.add('hidden');
-    overlay.classList.add('hidden');
-    overlay.innerHTML = '';
-    pdfFrame.classList.remove('hidden');
-    pdfFrame.src = audit.image_url;
-    legend.innerHTML = '<span class="text-[11px] text-slate-500">PDF document preview (2D bounding-box overlay applies to raster images).</span>';
-  } else {
-    pdfFrame.classList.add('hidden');
-    pdfFrame.src = '';
-    img.classList.remove('hidden');
-    overlay.classList.remove('hidden');
-    img.src = audit.image_url;
-    renderBoundingBoxes(audit);
+  const previewUrl = audit.preview_url || (isPdf ? `/api/invoices/${encodeURIComponent(audit.audit_id)}/preview` : audit.image_url);
+  if (docStage) docStage.classList.remove('is-pdf');
+  img.classList.remove('hidden');
+  overlay.classList.remove('hidden');
+  img.src = previewUrl;
+  renderBoundingBoxes(audit);
+  if (pdfLink) {
+    if (isPdf && audit.image_url) {
+      pdfLink.href = audit.image_url;
+      pdfLink.classList.remove('hidden');
+    } else {
+      pdfLink.classList.add('hidden');
+      pdfLink.removeAttribute('href');
+    }
   }
 
   // Rupee summary
@@ -1892,7 +1895,7 @@ function renderReconciliation(r) {
     document.getElementById('drc01c-headline').textContent =
       `PR ITC (${fmtINR(r.total_pr_itc)}) exceeds GSTR-2B (${fmtINR(r.total_2b_itc)}) by ${fmtINR(r.drc01c_variance_amount)} (+${r.drc01c_variance_pct}%)`;
     document.getElementById('drc01c-sub').textContent =
-      `Rule 88D variance threshold breached (>${drcThresholdPct}%). Bucket 3 supplier non-filing: ${fmtINR(r.itc_at_risk_bucket3)} · Sec 17(5) blocked in 2B: ${fmtINR(r.blocked_itc_sec17_5)} · RCM Table 4(A)(3) excluded: ${fmtINR(r.rcm_table_4a3_tax)}.`;
+      `Rule 88D / Form GST DRC-01C: GSTR-3B vs GSTR-2B ITC mismatch (Purchase Register used as claimed-ITC proxy). Variance threshold breached (>${drcThresholdPct}%). Bucket 3 supplier non-filing: ${fmtINR(r.itc_at_risk_bucket3)} · Sec 17(5) blocked in 2B: ${fmtINR(r.blocked_itc_sec17_5)} · RCM Table 4(A)(3) excluded: ${fmtINR(r.rcm_table_4a3_tax)}.`;
   } else {
     banner.classList.add('hidden');
   }
@@ -2574,6 +2577,34 @@ function renderPolicyState() {
     // Blast Radius
     const bl = activeProp.blast_radius;
     document.getElementById('blast-base-ver').textContent = `vs ${bl.base_policy_version}`;
+    const evalProvEl = document.getElementById('blast-eval-provenance');
+    if (evalProvEl) {
+      const provenance = bl.evaluation_provenance
+        || (bl.source_mode === 'audited_only' ? 'live_audited' : 'baseline_demo_fixture');
+      const label = bl.evaluation_provenance_label
+        || (provenance === 'live_audited'
+          ? 'Live-audited invoices'
+          : provenance === 'mixed_live_and_baseline'
+            ? 'Mixed: live audits + baseline demo fixture'
+            : 'Baseline demo fixture');
+      const tone = provenance === 'live_audited'
+        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        : provenance === 'mixed_live_and_baseline'
+          ? 'bg-amber-50 text-amber-900 border-amber-200'
+          : 'bg-slate-100 text-slate-700 border-slate-200';
+      const fallbackCount = Array.isArray(bl.baseline_fallback_filenames) ? bl.baseline_fallback_filenames.length : 0;
+      const liveCount = Array.isArray(bl.live_audited_filenames) ? bl.live_audited_filenames.length : 0;
+      const detail = provenance === 'live_audited'
+        ? `${liveCount || bl.invoices_evaluated || 0} invoice(s) from saved audits`
+        : provenance === 'mixed_live_and_baseline'
+          ? `${liveCount} live-audited · ${fallbackCount} from demo_data/ground_truth.json`
+          : `${fallbackCount || bl.invoices_evaluated || 0} unaudited demo invoice(s) from ground_truth.json`;
+      evalProvEl.classList.remove('hidden');
+      evalProvEl.classList.add('flex');
+      evalProvEl.innerHTML = `
+        <span class="px-1.5 py-0.5 rounded border text-[9px] font-mono font-semibold ${tone}">${escapeHtml(label)}</span>
+        <span class="text-[10px] text-[#697386]">${escapeHtml(detail)}</span>`;
+    }
     document.getElementById('blast-flipped').textContent = String(bl.invoices_flipped);
     const deltaEl = document.getElementById('blast-itc-delta');
     deltaEl.textContent = `${bl.net_itc_delta >= 0 ? '+' : ''}${fmtINR(bl.net_itc_delta)}`;

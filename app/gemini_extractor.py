@@ -20,6 +20,7 @@ from app.config import (
     GEMINI_EXTRACTION_THINKING_LEVEL,
 )
 from app.models import InvoiceExtraction
+from app.verifier import render_pdf_page1_png
 
 EXTRACTION_PROMPT = """You are a forensic Indian GST invoice perception engine.
 Extract all structured fields and normalized 2D bounding boxes from the invoice image or PDF document.
@@ -133,7 +134,15 @@ def extract_invoice_with_gemini(
     client = _get_client()
     model_name = (model_override or GEMINI_EXTRACTION_MODEL).strip()
     resolved_mime = mime_type or _guess_mime_type(filename)
-    b64_data = base64.b64encode(image_bytes).decode("utf-8")
+    payload_bytes = image_bytes
+    # Prefer a bounded page-1 PNG so PDF uploads share the same raster + bbox path
+    # and avoid shipping a heavier multi-page document to gemini-helium.
+    if resolved_mime == "application/pdf" or image_bytes[:4] == b"%PDF":
+        preview_png = render_pdf_page1_png(image_bytes)
+        if preview_png:
+            payload_bytes = preview_png
+            resolved_mime = "image/png"
+    b64_data = base64.b64encode(payload_bytes).decode("utf-8")
 
     media_part = (
         {"type": "document", "data": b64_data, "mime_type": "application/pdf"}

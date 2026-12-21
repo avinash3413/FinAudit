@@ -249,8 +249,8 @@
             <div class="doc-viewport flex-1 min-h-0 overflow-auto p-3 flex items-center justify-center">
               <div id="doc-stage" class="doc-inspector-stage">
                 <img id="invoice-img" src="" alt="Invoice scan" class="select-none" />
-                <iframe id="invoice-pdf" src="" title="Invoice PDF preview" class="hidden bg-white"></iframe>
                 <svg id="bbox-overlay" viewBox="0 0 1000 1000" preserveAspectRatio="none" class="absolute inset-0 w-full h-full"></svg>
+                <a id="invoice-pdf-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden absolute bottom-2 right-2 z-10 px-2 py-1 rounded bg-white/95 border border-[#E3E8EE] text-[10px] font-mono text-[#0A2540] shadow-sm">Open original PDF</a>
                 <div id="doc-scanning-overlay" class="hidden doc-scan-overlay" aria-live="polite">
                   <div class="doc-scan-line"></div>
                   <div class="doc-scan-pill">
@@ -290,7 +290,7 @@
                   <span class="text-[10px] font-mono font-semibold text-[#635BFF] bg-[#635BFF]/[0.08] border border-[#635BFF]/20 rounded px-1.5 py-0.5 shrink-0">01</span>
                   <div>
                     <div class="text-xs font-semibold text-[#0A2540]">Tier 0 Cryptographic e-Invoice QR</div>
-                    <p class="text-[11px] text-[#697386] mt-0.5">OpenCV QR detection + RS256 IRP JWT signature verification in zero LLM tokens.</p>
+                    <p class="text-[11px] text-[#697386] mt-0.5">OpenCV QR detection + RS256 JWT verification against the local demo RSA-2048 IRP keypair (production swaps in the official NIC-IRP public key) in zero LLM tokens.</p>
                   </div>
                 </div>
                 <div class="px-4 py-3 flex items-start gap-3">
@@ -304,7 +304,7 @@
                   <span class="text-[10px] font-mono font-semibold text-[#635BFF] bg-[#635BFF]/[0.08] border border-[#635BFF]/20 rounded px-1.5 py-0.5 shrink-0">03</span>
                   <div>
                     <div class="text-xs font-semibold text-[#0A2540]">Exact Decimal Arithmetic</div>
-                    <p class="text-[11px] text-[#697386] mt-0.5">Zero-hallucination verification of taxable values, CGST/SGST/IGST splits, and invoice totals.</p>
+                    <p class="text-[11px] text-[#697386] mt-0.5">Deterministic verification of taxable values, CGST/SGST/IGST splits, and invoice totals.</p>
                   </div>
                 </div>
                 <div class="px-4 py-3 flex items-start gap-3">
@@ -452,7 +452,7 @@
               <span id="recon-policy-ver" class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F6F9FC] text-[#635BFF] border border-[#635BFF]/25">Policy v1.0</span>
               <span id="recon-dataset-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F8FAFC] text-[#3C4257] border border-[#E3E8EE]">Sample Dataset</span>
             </h2>
-            <p class="text-xs text-[#697386] mt-0.5">4-bucket deterministic matcher · RCM Table 4(A)(3) exclusion · Rule 88D / Form DRC-01C trigger</p>
+            <p class="text-xs text-[#697386] mt-0.5">4-bucket deterministic matcher · RCM Table 4(A)(3) exclusion · Rule 88D / Form DRC-01C flags GSTR-3B vs GSTR-2B ITC mismatches (Purchase Register used as the claimed-ITC proxy)</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="btn-run-recon" onclick="runDemoReconciliation()" class="btn-primary-ink px-3.5 py-1.5 text-xs">
@@ -496,7 +496,8 @@
           <div class="max-w-xl">
             <h3 class="text-sm font-semibold text-[#0A2540]">Ready to Reconcile Purchase Register vs GSTR-2B</h3>
             <p class="text-xs text-[#697386] mt-1 leading-relaxed">
-              Run the deterministic 4-bucket matcher on the bundled 12-PR vs 11-2B dataset, or upload your own CSV and JSON statements to detect Rule 88D / Form DRC-01C variances.
+              Run the deterministic 4-bucket matcher on the bundled 12-PR vs 11-2B dataset, or upload your own CSV and JSON statements to detect Rule 88D / Form DRC-01C GSTR-3B vs GSTR-2B ITC variances. Custom GSTR-2B uploads accept both the simplified FinAudit JSON and the official GSTN portal schema (`data.docdata.b2b`).
+              <a href="/demo-data/gstr2b_gstn_official.json" class="text-[#635BFF] hover:underline" download>Official GSTN GSTR-2B JSON sample</a>
             </p>
           </div>
           <div class="flex gap-2 shrink-0">
@@ -643,6 +644,24 @@
             <p class="text-[11px] text-[#697386]">Stage updates without altering live audits</p>
           </div>
           <div class="p-3.5 space-y-3">
+            <!-- Real CBIC Notifications -->
+            <div class="space-y-1.5">
+              <div class="stripe-label">Real CBIC Notifications</div>
+              <p class="text-[11px] text-[#697386]">Official Central Tax notifications with CBIC references. These do not replace the synthetic demo fixtures used in the walkthrough.</p>
+              {% for fx in official_cbic_fixtures %}
+              <button type="button" data-fixture-id="{{ fx.fixture_id }}" onclick="ingestPolicyFixture('{{ fx.fixture_id }}')" class="policy-fixture-btn w-full text-left p-2.5 rounded-[6px] border border-[#E3E8EE] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC] transition flex items-start justify-between gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-[#0A2540] leading-snug">{{ fx.label }}</div>
+                  <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                    <span class="px-1 py-0.5 rounded text-[9px] font-mono font-semibold bg-sky-50 text-sky-800 border border-sky-200 shrink-0">OFFICIAL CBIC</span>
+                    <span class="text-[10px] font-mono text-[#697386] truncate">{{ fx.notification_ref }} · {{ fx.issued_on }}</span>
+                  </div>
+                </div>
+                <span data-fixture-badge class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold shrink-0 bg-sky-100 text-sky-800">{{ fx.badge }}</span>
+              </button>
+              {% endfor %}
+            </div>
+
             <!-- Synthetic Demo Notifications -->
             <div class="space-y-1.5">
               <div class="stripe-label">Synthetic Demo Notifications</div>
@@ -838,6 +857,7 @@
                   <div id="blast-itc-delta" class="text-lg font-bold tabular-nums mt-0.5">₹0</div>
                 </div>
               </div>
+              <div id="blast-eval-provenance" class="hidden items-center gap-2 flex-wrap"></div>
               <div id="blast-recon-note" class="text-[11px] font-mono rounded-[6px] border border-[#E3E8EE] bg-[#F8FAFC] p-2 space-y-0.5 text-[#3C4257]"></div>
               <div id="blast-diff-list" class="space-y-1.5 max-h-[260px] overflow-y-auto"></div>
             </div>
