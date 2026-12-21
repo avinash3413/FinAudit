@@ -2,7 +2,7 @@
 
 **Live Deployment (Cloud Run, `asia-south1`):** [https://finaudit-75993324243.asia-south1.run.app](https://finaudit-75993324243.asia-south1.run.app)
 
-FinAudit combines **Gemini 4 multimodal perception, calibrated policy gating, and grounded legal reasoning** with **zero-hallucination deterministic Python verification** for Indian GST compliance and Form GST DRC-01C defense.
+FinAudit combines **Gemini 4 multimodal perception, calibrated policy gating, and grounded legal reasoning** with **deterministic Python verification** for Indian GST compliance and Form GST DRC-01C defense. Form GST DRC-01C (Rule 88D) is issued for **GSTR-3B vs GSTR-2B ITC mismatches**; this workbench uses the Purchase Register as the claimed-ITC proxy against GSTR-2B.
 
 | Invoice Audit & Forensics | GSTR-2B Reconciliation & DRC-01C Defense |
 | :---: | :---: |
@@ -28,7 +28,7 @@ flowchart TD
 ```
 
 ### Why 4 Layers?
-- **`Tier 0` Crypto (`OpenCV` + `PyJWT` RS256 + `QRCodeDetectorAruco` fallback):** Instantly verifies signed IRP e-Invoice QR codes on images and PDFs with zero LLM tokens, and classifies UPI/external/tampered QRs forensically.
+- **`Tier 0` Crypto (`OpenCV` + `PyJWT` RS256 + `QRCodeDetectorAruco` fallback):** Instantly verifies signed e-Invoice QR codes on images and PDFs with zero LLM tokens against the **local demo RSA-2048 IRP keypair** (production swaps in the official NIC-IRP public key), and classifies UPI/external/tampered QRs forensically.
 - **`gemini-helium`:** Stateless multimodal vision extractor (`store=False`) returning verbatim JSON fields and `0..1000` bounding boxes (never allowed to auto-correct typos or GSTIN check digits), with `429/5xx` exponential backoff retry.
 - **Deterministic Python Engine:** Executes every tax calculation using `Decimal` arithmetic — Luhn Mod-36 GSTIN checksum validation, single- & multi-slab CGST/SGST/IGST checks, bitemporal GST 2.0 slab rules (cutoff `2025-09-22` + HSN overrides), RCM Rule 47A 30-day self-invoice clock, and 4-bucket PR vs GSTR-2B matching.
 - **`gemini-decision-2` & `gemini-4-neon`:** `gemini-decision-2` gates regulatory circulars via calibrated probabilities (`0` output tokens) before human review; `gemini-4-neon` streams tool-verified DRC-01C replies, vendor discrepancy emails, and RCM compliance packs grounded with Google Search.
@@ -37,8 +37,8 @@ flowchart TD
 
 ### 3-Tab Audit Workbench
 1. **Invoice Audit:** Queue of 6 curated sample invoices plus custom PNG/JPG/WEBP/PDF uploads. Interactive bounding-box overlay linked to deterministic check cards, non-persisted bitemporal date preview (`2025-09-15` vs `2026-11-10`), and streaming Resolution Agent drafts.
-2. **GSTR-2B Reconciliation:** 4-bucket Purchase Register vs GSTR-2B matcher (`Exact`, `Normalized`, `Missing in 2B`, `Compliance / Sec 17(5)`) with RCM Table 4(A)(3) exclusion, custom CSV/JSON upload persistence, Tab 1 invoice sync (`Quarantined from PR` for `BLOCK` documents), Reset to Sample Dataset, and live Form GST DRC-01C Part B drafting.
-3. **Policy Gate (HITL):** Ingest synthetic demo notification fixtures (`DEMO-01/2026-CT(Rate)`, `DEMO-02/2026-CT(Rate)`, `DEMO-03`), live CBIC web discoveries (`Scan Live`), or pasted notification text. `gemini-decision-2` blocks non-binding rumours or undated drafts; approved proposals create SHA-256 hash-chained immutable policy versions (`v1.0 → v1.1`) with pre-approval rupee blast-radius simulation and 1-click rollback.
+2. **GSTR-2B Reconciliation:** 4-bucket Purchase Register vs GSTR-2B matcher (`Exact`, `Normalized`, `Missing in 2B`, `Compliance / Sec 17(5)`) with RCM Table 4(A)(3) exclusion, custom CSV/JSON upload persistence, Tab 1 invoice sync (`Quarantined from PR` for `BLOCK` documents), Reset to Sample Dataset, and live Form GST DRC-01C Part B drafting. Rule 88D / DRC-01C tracks GSTR-3B vs GSTR-2B ITC mismatches; missed RCM Rule 47A clocks are a separate Tab 1 finding.
+3. **Policy Gate (HITL):** Ingest synthetic demo notification fixtures (`DEMO-01/2026-CT(Rate)`, `DEMO-02/2026-CT(Rate)`, `DEMO-03`), live CBIC web discoveries (`Scan Live`), or pasted notification text. `gemini-decision-2` blocks non-binding rumours or undated drafts; approved proposals create SHA-256 hash-chained immutable policy versions (`v1.0 → v1.1`) with pre-approval rupee blast-radius simulation and 1-click rollback. When demo invoices have not been audited yet, blast-radius evaluation falls back to `demo_data/ground_truth.json` and the UI labels that run as **Baseline demo fixture** (or **Mixed: live audits + baseline demo fixture**).
 
 ### Enterprise Trust & Governance
 - **DPDP PII Shield:** During **Investigation Agent** runs (`gemini-4-neon`) and manual policy-text pasting, extracted PAN, sole-proprietor GSTIN PAN segments, phone numbers, emails, UPI VPAs, and bank account / IFSC fields are masked in server memory before leaving the host and re-hydrated locally in the streamed deliverable. Every trace includes an expandable *Inspect Redacted Payload* proof. *(Stateless Tier 2 `gemini-helium` OCR passes `store=False` to opt out of server-side interaction retention while inspecting raw invoice pixels to read fields and checksums verbatim.)*
@@ -99,14 +99,30 @@ Start locally:
 | Benchmark / Suite | Scope | Verified Result |
 | --- | --- | --- |
 | **Deterministic Canary (`eval_canary.py --deterministic-only`)** | 6 curated sample invoices + bitemporal GST 2.0 (`2025-09-15` vs `2026-11-10`) + reconciliation | **6/6 PASS** (`100%` decision, router-tier & compliance-code parity) |
-| **Tier 0 Crypto Fast-Path (`01_einvoice_valid_qr.png`)** | OpenCV multi-pass QR decode + PyJWT RS256 signature verification | **`43 ms`** backend / **`74 ms`** UI click · **`0` LLM tokens** · `₹36,000` IGST verified locally |
-| **PR vs GSTR-2B Reconciliation** | 12 Purchase Register rows vs 11 GSTR-2B rows (`B1=4`, `B2=3`, `B3=3`, `B4=4`, `RCM Excl=1`) | Gap **`₹2,06,999.25`** (**`+121.48%`**) · DRC-01C triggered · `₹20,040` Sec 17(5) isolated |
+| **Tier 0 Crypto Fast-Path (`01_einvoice_valid_qr.png`)** | OpenCV multi-pass QR decode + PyJWT RS256 against the local demo RSA-2048 IRP keypair | **`43 ms`** backend / **`74 ms`** UI click · **`0` LLM tokens** · `₹36,000` IGST verified locally |
+| **PR vs GSTR-2B Reconciliation** | 12 Purchase Register rows vs 11 GSTR-2B rows (`B1=4`, `B2=3`, `B3=3`, `B4=4`, `RCM Excl=1`) | Gap **`₹2,06,999.25`** (**`+121.48%`**) · Rule 88D / DRC-01C GSTR-3B vs GSTR-2B ITC mismatch · `₹20,040` Sec 17(5) isolated |
 | **Policy Gate Short-Circuit (`gemini-decision-2`)** | Non-binding / undated draft (`v1beta` Decisions API) | **`276 ms`** API / **`≤ 683 ms`** UI (`291` Decision-2 tok, **`0`** Neon parse tok) |
-| **Unit, API, Policy & Security Suite (`pytest`)** | Deterministic math/GSTIN, FastAPI routes, HITL policy lifecycle, redirect resolver, RBAC, DPDP & audit-pack integrity | **`57 passed`** (offline-safe) |
+| **Unit, API, Policy & Security Suite (`pytest`)** | Deterministic math/GSTIN, FastAPI routes, HITL policy lifecycle, redirect resolver, RBAC, DPDP & audit-pack integrity, adversarial injection, zero-false-positive clean invoices, and statutory edge cases | See Verification Scorecard below |
+
+### Verification Scorecard
+
+Reproduce offline (no Gemini network calls required):
+
+```bash
+.venv/bin/python -m pytest
+```
+
+| Scorecard item | Evidence | Result |
+| --- | --- | --- |
+| Full offline suite | `.venv/bin/python -m pytest` | **75 passed** (`57` original + `18` new scorecard tests) |
+| Demo trap recall | Curated invoices `03`/`04`/`05`/`06` still BLOCK or WARN_BLOCK with ground-truth codes | **4/4 recalled** |
+| Clean-invoice false positives | Genuine GST invoices across 0/5/12/18/40% slabs and states `07/24/27/29/33` | **0 false flags** |
+| Prompt-injection resistance | Injection text in invoice fields cannot override Mod-36 GSTIN, Decimal math, DPDP masking, or the calibrated policy gate | **held** |
+| Statutory edge cases | Mod-36 GSTIN, GST 2.0 cutoff `2025-09-22`, Rule 47A 30-day RCM clock, Rule 88D DRC-01C (>20% or >₹25 lakh GSTR-3B/PR vs GSTR-2B ITC) | **covered** |
 
 ### Reproducing Sample Demo Data
 
-All bundled demo assets under `demo_data/` (6 synthetic B2B invoice PNGs including the skewed phone-photo scan and authentic US Delaware SaaS bill, `purchase_register.csv`, `gstr2b.json`, `ground_truth.json`, and the demo RSA-2048 IRP keypair) are deterministically generated via [`generate_demo_data.py`](generate_demo_data.py):
+All bundled demo assets under `demo_data/` (6 synthetic B2B invoice PNGs including the skewed phone-photo scan and authentic US Delaware SaaS bill, `purchase_register.csv`, `gstr2b.json`, `ground_truth.json`, and the local demo RSA-2048 IRP keypair) are deterministically generated via [`generate_demo_data.py`](generate_demo_data.py). Production deployments swap in the official NIC-IRP public key:
 
 ```bash
 # Regenerate the entire synthetic demo dataset

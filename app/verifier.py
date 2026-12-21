@@ -44,6 +44,14 @@ GSTIN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 GSTIN_REGEX = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 TWO_PLACES = Decimal("0.01")
 
+# Local sandbox signing key — never presented as the official NIC-IRP production certificate.
+DEMO_IRP_KEY_SOURCE = "local_demo_rsa2048_irp_keypair"
+DEMO_IRP_KEY_LABEL = "Local demo RSA-2048 IRP keypair"
+DEMO_IRP_KEY_NOTE = (
+    "Verified with the local demo RSA-2048 IRP keypair. "
+    "Production swaps in the official NIC-IRP public key."
+)
+
 
 def _dec(val: Any) -> Decimal:
     """Safely convert numeric/string values to Decimal."""
@@ -119,7 +127,7 @@ def is_gstin_structurally_valid(gstin: str) -> bool:
 
 def _load_public_key_bytes() -> bytes:
     if not PUBLIC_KEY_PATH.exists():
-        raise FileNotFoundError(f"IRP public key not found at {PUBLIC_KEY_PATH}")
+        raise FileNotFoundError(f"Local demo RSA-2048 IRP public key not found at {PUBLIC_KEY_PATH}")
     return PUBLIC_KEY_PATH.read_bytes()
 
 
@@ -469,6 +477,9 @@ def try_tier0_qr_verification(
         "jwt_claims": claims,
         "jwt_sha256": hashlib.sha256(qr_text.encode("utf-8")).hexdigest()[:16],
         "qr_box_2d": qr_box,
+        "key_source": DEMO_IRP_KEY_SOURCE,
+        "key_label": DEMO_IRP_KEY_LABEL,
+        "key_note": DEMO_IRP_KEY_NOTE,
     }
     return True, extraction, qr_meta
 
@@ -706,7 +717,11 @@ def verify_invoice(
                 check_id="qr_rs256",
                 title="IRP e-Invoice QR (RS256 Signature)",
                 status="PASS",
-                summary=f"Cryptographically verified against NIC-IRP public key (IRN {str(qr_metadata.get('irn', ''))[:12]}…).",
+                summary=(
+                    f"Cryptographically verified against the local demo RSA-2048 IRP keypair "
+                    f"(IRN {str(qr_metadata.get('irn', ''))[:12]}…). "
+                    f"Production swaps in the official NIC-IRP public key."
+                ),
                 details={
                     "algorithm": qr_metadata.get("algorithm", "RS256"),
                     "issuer": qr_metadata.get("issuer"),
@@ -714,6 +729,9 @@ def verify_invoice(
                     "irn_format_valid": qr_metadata.get("irn_format_valid"),
                     "jwt_sha256": qr_metadata.get("jwt_sha256"),
                     "llm_tokens_used": 0,
+                    "key_source": qr_metadata.get("key_source", DEMO_IRP_KEY_SOURCE),
+                    "key_label": qr_metadata.get("key_label", DEMO_IRP_KEY_LABEL),
+                    "key_note": qr_metadata.get("key_note", DEMO_IRP_KEY_NOTE),
                 },
                 linked_field="signed_qr",
             )
